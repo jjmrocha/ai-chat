@@ -79,7 +79,7 @@ func (c *completer) prev() {
 	}
 }
 
-func (c completer) visible() ([]completion, int) {
+func (c *completer) visible() ([]completion, int) {
 	end := min(c.offset+maxCompletionRows, len(c.matches))
 	return c.matches[c.offset:end], c.sel - c.offset
 }

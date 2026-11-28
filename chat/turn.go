@@ -20,7 +20,7 @@ func (c *Chat) recordTurn(resp *agent.Response, err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if err == nil && resp != nil {
-		c.lastMeta = resp.Metadata
+		c.lastTokens = resp.Metadata.TotalTokens
 	}
 }
 

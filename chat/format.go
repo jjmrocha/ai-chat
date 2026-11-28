@@ -65,16 +65,6 @@ func sanitize(s string) string {
 	}, ansi.Strip(s))
 }
 
-func stripControl(s string) string {
-	return strings.Map(func(r rune) rune {
-		if isControl(r) {
-			return -1
-		}
-
-		return r
-	}, s)
-}
-
 func firstLine(s string) string {
 	head, _, _ := strings.Cut(s, "\n")
 

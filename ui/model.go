@@ -139,7 +139,7 @@ func (m *model) setSize(width, height int) {
 		m.renderer = newRenderer(m.printWidth())
 	}
 	m.input.SetWidth(max(width-2, 0))
-	m.resize()
+	m.rebuildRules()
 	m.ready = true
 }
 

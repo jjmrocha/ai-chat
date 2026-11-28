@@ -9,8 +9,7 @@ import (
 )
 
 // Registry is the set of commands /help lists. chat.Chat implements it, so
-// [Help] is registered for you and this is only of interest to a front-end
-// building its own command list.
+// [Help] is registered for you.
 type Registry interface {
 	// Commands returns every registered command, sorted by name.
 	Commands() []Command

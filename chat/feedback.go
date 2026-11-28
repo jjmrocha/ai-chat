@@ -37,8 +37,8 @@ func (f agentFeedback) TokensUsed(totalTokens, _ int) { f.c.setTokens(totalToken
 
 func (f agentFeedback) ContextCompacted() { f.c.append(Info, "Context compacted.") }
 
-func (f agentFeedback) ContextCompactionFailed(_ error) {
-	if cancelledByUser(f.c.workContext()) {
+func (f agentFeedback) ContextCompactionFailed(err error) {
+	if isCancellation(err) {
 		return
 	}
 	f.c.append(Error, "Context compaction failed; will retry after the next turn.")
@@ -77,7 +77,7 @@ func (c *Chat) closeToolCall(response string) {
 }
 
 func (c *Chat) setTokens(totalTokens int) {
-	c.mutate(func() { c.lastMeta.TotalTokens = totalTokens })
+	c.mutate(func() { c.lastTokens = totalTokens })
 }
 
 func (c *Chat) replay(msg llm.Message) {

@@ -139,10 +139,10 @@ func TestFormatToolResult(t *testing.T) {
 			expected: "<10 B> · 300ms",
 		},
 		{
-			name:     "strips control characters from an error",
+			name:     "keeps the first line of an error for the transcript to sanitize",
 			err:      errors.New("refused \x1b[2J\x07now"),
 			elapsed:  300 * time.Millisecond,
-			expected: "✗ refused [2Jnow · 300ms",
+			expected: "✗ refused \x1b[2J\x07now · 300ms",
 		},
 		{
 			name:     "marks an empty result even when no time was measured",

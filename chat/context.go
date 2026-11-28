@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/jjmrocha/ai-chat/command"
-	"github.com/jjmrocha/ai-toolkit/agent"
 )
 
 var (
@@ -12,7 +11,10 @@ var (
 	_ command.Quitter = commandContext{}
 )
 
-type commandContext struct{ c *Chat }
+type commandContext struct {
+	c   *Chat
+	ctx context.Context
+}
 
 func (cc commandContext) Info(text string) { cc.c.append(Info, text) }
 
@@ -20,15 +22,13 @@ func (cc commandContext) Error(text string) { cc.c.append(Error, text) }
 
 func (cc commandContext) Clear() error { return cc.c.clear() }
 
-func (cc commandContext) Context() context.Context { return cc.c.workContext() }
+func (cc commandContext) Context() context.Context { return cc.ctx }
 
 func (cc commandContext) Quit() { cc.c.quit() }
 
 func (cc commandContext) Compact() {
-	ctx := cc.c.workContext()
 	// The agent reports a failure through agentFeedback.ContextCompactionFailed.
-	_ = cc.c.agent.CompactContext(ctx)
-	if cancelledByUser(ctx) {
+	if err := cc.c.agent.CompactContext(cc.ctx); err != nil && cancelledByUser(cc.ctx) {
 		cc.c.append(Info, "Cancelled.")
 	}
 }
@@ -40,16 +40,7 @@ func (c *Chat) clear() error {
 	c.mutate(func() {
 		c.transcript = nil
 		c.epoch++
-		c.lastMeta = agent.Metadata{}
+		c.lastTokens = 0
 	})
 	return nil
-}
-
-func (c *Chat) workContext() context.Context {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.workCtx != nil {
-		return c.workCtx
-	}
-	return context.Background()
 }

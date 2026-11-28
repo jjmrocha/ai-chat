@@ -22,14 +22,14 @@ func TestThinkingLineClearsWhenIdle(t *testing.T) {
 	core.busy.Store(true)
 	next, _ := m.Update(refreshMsg{})
 	m = next.(model)
-	require.NotEmpty(t, m.thinkingLine())
+	require.NotEmpty(t, m.thinkingLine(m.core.Progress()))
 
 	// when
 	core.busy.Store(false)
 	next, _ = m.Update(refreshMsg{})
 
 	// then
-	assert.Empty(t, next.(model).thinkingLine())
+	assert.Empty(t, next.(model).thinkingLine(m.core.Progress()))
 }
 
 func TestTitleBarFallsBackToARuleWhenUnnamed(t *testing.T) {
@@ -60,7 +60,7 @@ func TestPlaceholderReflectsQueueState(t *testing.T) {
 			m := sized(t, &mockedChatCore{progressFunc: func() chat.Progress { return chat.Progress{Queued: queued} }}, 80, 24)
 
 			// when
-			result := m.placeholder()
+			result := placeholder(m.core.Progress())
 
 			// then
 			assert.Equal(t, tc.expected, result)
@@ -102,7 +102,7 @@ func TestThinkingLineShowsTheStageAndHowLongItHasRun(t *testing.T) {
 			m = next.(model)
 
 			// when
-			result := ansi.Strip(m.thinkingLine())
+			result := ansi.Strip(m.thinkingLine(m.core.Progress()))
 
 			// then
 			label := strings.TrimSpace(strings.TrimPrefix(result, ansi.Strip(m.spinner.View())))
@@ -139,7 +139,7 @@ func TestThinkingLineStaysOnOneRow(t *testing.T) {
 			next, _ := m.Update(refreshMsg{})
 
 			// when
-			result := strings.TrimRight(ansi.Strip(next.(model).thinkingLine()), " ")
+			result := strings.TrimRight(ansi.Strip(next.(model).thinkingLine(m.core.Progress())), " ")
 
 			// then
 			assert.NotContains(t, result, "\n")
@@ -171,7 +171,7 @@ func TestThinkingLineShowsCancelling(t *testing.T) {
 	next, _ := m.Update(refreshMsg{})
 
 	// when
-	result := next.(model).thinkingLine()
+	result := next.(model).thinkingLine(m.core.Progress())
 
 	// then
 	assert.Contains(t, result, "Cancelling…")
@@ -179,7 +179,7 @@ func TestThinkingLineShowsCancelling(t *testing.T) {
 }
 
 func liveLines(m model) []string {
-	lines := strings.Split(ansi.Strip(m.liveRegion()), "\n")
+	lines := strings.Split(ansi.Strip(m.liveRegion(m.core.Progress())), "\n")
 	for i, line := range lines {
 		lines[i] = strings.TrimRight(line, " ")
 	}

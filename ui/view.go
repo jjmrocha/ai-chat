@@ -23,8 +23,9 @@ func (m model) View() tea.View {
 
 	content := "Initializing…"
 	if m.ready {
-		m.input.Placeholder = m.placeholder()
-		content = m.liveRegion()
+		p := m.core.Progress()
+		m.input.Placeholder = placeholder(p)
+		content = m.liveRegion(p)
 	}
 
 	v := tea.NewView(content)
@@ -33,8 +34,8 @@ func (m model) View() tea.View {
 	return v
 }
 
-func (m model) liveRegion() string {
-	top := "\n" + m.thinkingLine() + "\n" + m.subagentLine()
+func (m model) liveRegion(p chat.Progress) string {
+	top := "\n" + m.thinkingLine(p) + "\n" + m.subagentLine(p)
 	if m.completer.open() {
 		top = m.completionView()
 	}
@@ -47,7 +48,7 @@ func (m model) liveRegion() string {
 	)
 }
 
-func (m *model) resize() {
+func (m *model) rebuildRules() {
 	m.hrule = strings.Repeat("─", m.width)
 	m.printRule = strings.Repeat("─", m.printWidth())
 	m.titleBar = m.renderTitleBar()
@@ -66,27 +67,26 @@ func (m model) renderTitleBar() string {
 	return l + m.styles.headerName.Render(label) + r
 }
 
-func (m model) thinkingLine() string {
+func (m model) thinkingLine(p chat.Progress) string {
 	if !m.thinking {
 		return ""
 	}
 	spin := m.spinner.View()
 	room := m.width - lipgloss.Width(spin) - 1
-	return spin + m.styles.footer.Render(" "+m.thinkingLabel(room))
+	return spin + m.styles.footer.Render(" "+thinkingLabel(p, room))
 }
 
-func (m model) thinkingLabel(width int) string {
-	p := m.core.Progress()
-	elapsed := " · " + format.Duration(p.Elapsed)
+func thinkingLabel(p chat.Progress, width int) string {
+	elapsed := format.Duration(p.Elapsed)
 	switch p.Stage {
 	case chat.Cancelling:
 		return "Cancelling…"
 	case chat.RunningTool:
-		return fitBefore(oneLine(p.Detail), elapsed, width)
+		return fitBefore(oneLine(p.Detail), " · "+elapsed, width)
 	case chat.RunningCommand:
-		return fitBefore("Waiting for "+oneLine(p.Detail), elapsed, width)
+		return fitBefore("Waiting for "+oneLine(p.Detail), " · "+elapsed, width)
 	default:
-		return "Thinking for " + format.Duration(p.Elapsed)
+		return "Thinking for " + elapsed
 	}
 }
 
@@ -102,17 +102,16 @@ func fitBefore(text, suffix string, width int) string {
 	return ansi.Truncate(text, max(width-ansi.StringWidth(suffix), 0), "…") + suffix
 }
 
-func (m model) subagentLine() string {
-	text := m.core.Progress().Subagent
-	if text == "" {
+func (m model) subagentLine(p chat.Progress) string {
+	if p.Subagent == "" {
 		return ""
 	}
 	indent := strings.Repeat(" ", lipgloss.Width(m.spinner.View())+1)
-	return ansi.Truncate(m.styles.footer.Render(indent+text), m.width, "…")
+	return ansi.Truncate(m.styles.footer.Render(indent+p.Subagent), m.width, "…")
 }
 
-func (m model) placeholder() string {
-	if m.core.Progress().Queued {
+func placeholder(p chat.Progress) string {
+	if p.Queued {
 		return queuedPlaceholder
 	}
 	return idlePlaceholder

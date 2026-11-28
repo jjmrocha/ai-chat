@@ -4,9 +4,8 @@
 //
 // The core has no dependency on any UI toolkit and renders nothing itself: it
 // stores plain semantic text in [Line] and leaves every glyph, color and layout
-// decision to the front-end. The bundled Bubble Tea renderer lives in package
-// ui, but it is only one Observer — drive a Chat from a test, a log sink or
-// your own UI just as well.
+// decision to the front-end, the Bubble Tea renderer in package ui. Tests drive
+// a Chat directly through the same methods and an [Observer] of their own.
 //
 // A Chat is safe for concurrent use. Input submitted while a turn is running is
 // queued and replayed in order once the turn ends, so callers never have to

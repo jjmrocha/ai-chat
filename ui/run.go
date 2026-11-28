@@ -31,17 +31,9 @@ type (
 
 type observer struct{ program *tea.Program }
 
-func (o *observer) TranscriptChanged() {
-	if o.program != nil {
-		go o.program.Send(refreshMsg{})
-	}
-}
+func (o *observer) TranscriptChanged() { go o.program.Send(refreshMsg{}) }
 
-func (o *observer) Quit() {
-	if o.program != nil {
-		go o.program.Send(quitMsg{})
-	}
-}
+func (o *observer) Quit() { go o.program.Send(quitMsg{}) }
 
 // Run renders core in the terminal and blocks until the user quits with Ctrl+C
 // or /exit, or until ctx is cancelled.

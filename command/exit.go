@@ -1,7 +1,7 @@
 package command
 
-// Quitter ends the session. chat.Chat implements it, so [Exit] is registered
-// for you.
+// Quitter ends the session. chat.Chat passes one to [Exit] and registers the
+// command for you.
 type Quitter interface {
 	// Quit asks the front-end to shut down.
 	Quit()

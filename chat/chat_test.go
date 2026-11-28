@@ -592,7 +592,7 @@ func TestQuitWithoutObserverDoesNotPanic(t *testing.T) {
 	c.agent = &mockedAgentBackend{}
 
 	// when / then
-	assert.NotPanics(t, commandContext{c}.Quit)
+	assert.NotPanics(t, commandContext{c: c}.Quit)
 }
 
 func TestClearCommand(t *testing.T) {

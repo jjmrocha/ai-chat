@@ -8,9 +8,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/jjmrocha/go-algo/fn"
 
 	"github.com/jjmrocha/ai-chat/chat"
-	"github.com/jjmrocha/go-algo/fn"
 )
 
 func (m model) emit() (tea.Model, tea.Cmd) {
@@ -72,7 +72,7 @@ func (m model) printLimit() int {
 		return 0
 	}
 
-	return max(m.height-lipgloss.Height(m.liveRegion()), 1)
+	return max(m.height-lipgloss.Height(m.liveRegion(m.core.Progress())), 1)
 }
 
 func chunkBlock(block string, limit int) []string {

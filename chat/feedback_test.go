@@ -1,6 +1,9 @@
 package chat
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -210,6 +213,43 @@ func TestBlankInterimTextIsDropped(t *testing.T) {
 
 			// then
 			assert.Zero(t, len(transcript(c)))
+		})
+	}
+}
+
+func TestToolErrorWithAnEscapeSequenceIsFullyStripped(t *testing.T) {
+	// given
+	c, _ := newTestChat(t, &mockedAgentBackend{})
+	agentFeedback{c}.ToolCalled("read", map[string]any{})
+
+	// when
+	agentFeedback{c}.ToolReturned("read", "", errors.New("refused \x1b[2J\x07now"), 300*time.Millisecond)
+
+	// then
+	lines := transcript(c)
+	require.Len(t, lines, 1)
+	assert.Equal(t, "✗ refused now · 300ms", lines[0].Detail)
+}
+
+func TestContextCompactionFailedIsSilentWhenCancelled(t *testing.T) {
+	testCases := []struct {
+		name string
+		err  error
+	}{
+		{name: "cancel cause from an HTTP/1 request", err: fmt.Errorf("compact: %w", errCancelled)},
+		{name: "context.Canceled from an HTTP/2 request or a retry", err: fmt.Errorf("compact: %w", context.Canceled)},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			// given
+			c, _ := newTestChat(t, &mockedAgentBackend{})
+
+			// when
+			agentFeedback{c}.ContextCompactionFailed(tc.err)
+
+			// then
+			assert.Empty(t, transcript(c))
 		})
 	}
 }

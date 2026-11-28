@@ -7,6 +7,18 @@ import (
 	"github.com/jjmrocha/ai-toolkit/llm"
 )
 
+// StatusInfo is the state a status line is built from: the active model and
+// provider, the reasoning effort, how full the context window is as a
+// percentage, and the token total of the last turn. ContextPercent is zero when
+// the model client reports no context size.
+type StatusInfo struct {
+	Model          string
+	Provider       llm.Provider
+	Effort         llm.Effort
+	ContextPercent float64
+	Tokens         int
+}
+
 // StatusFormatter renders the status line a front-end shows below the input.
 // Install one with [WithStatusFormatter].
 type StatusFormatter func(StatusInfo) string
@@ -20,11 +32,11 @@ func (c *Chat) StatusText() string { return c.statusFmt(c.status()) }
 
 func (c *Chat) status() StatusInfo {
 	c.mu.Lock()
-	mi, effort, tokens := c.modelInfo, c.effort, c.lastMeta.TotalTokens
+	mi, effort, tokens := c.modelInfo, c.effort, c.lastTokens
 	c.mu.Unlock()
 
 	info := StatusInfo{
-		Model:    sanitize(mi.Name),
+		Model:    mi.Name,
 		Provider: mi.Provider,
 		Effort:   effort,
 		Tokens:   tokens,
@@ -37,6 +49,7 @@ func (c *Chat) status() StatusInfo {
 
 func (c *Chat) refreshModel() {
 	info, effort := *c.model.ModelInfo(), c.model.Effort()
+	info.Name = sanitize(info.Name)
 	c.mutate(func() { c.modelInfo, c.effort = info, effort })
 }
 

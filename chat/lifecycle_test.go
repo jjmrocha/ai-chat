@@ -199,3 +199,23 @@ func TestWaitReturnsAtOnceWhenIdle(t *testing.T) {
 	// when / then
 	c.Wait()
 }
+
+func TestCompactThatSucceedsIsNotReportedAsCancelled(t *testing.T) {
+	// given
+	var c *Chat
+	backend := &mockedAgentBackend{
+		compactContextFunc: func(context.Context) error {
+			c.Cancel()
+			agentFeedback{c}.ContextCompacted()
+			return nil
+		},
+	}
+	c, _ = newTestChat(t, backend, WithCompactCommand())
+
+	// when
+	c.Submit("/compact")
+
+	// then
+	c.Wait()
+	assert.Equal(t, []Line{{Kind: Info, Text: "Context compacted."}}, transcript(c))
+}

@@ -76,7 +76,7 @@ func formatToolResult(result string, err error, elapsed time.Duration) string {
 func toolOutcome(result string, err error) string {
 	switch {
 	case err != nil:
-		return "✗ " + truncate(stripControl(firstLine(err.Error())), maxToolResultLen)
+		return "✗ " + truncate(firstLine(err.Error()), maxToolResultLen)
 	case result != "":
 		return formatOutput(result)
 	default:

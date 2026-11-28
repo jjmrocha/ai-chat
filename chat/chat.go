@@ -45,7 +45,6 @@ type Chat struct {
 	work    sync.WaitGroup
 
 	mu             sync.Mutex
-	workCtx        context.Context
 	closed         bool
 	transcript     []Line
 	epoch          uint64
@@ -54,7 +53,7 @@ type Chat struct {
 	pendingCommand string
 	stageStart     time.Time
 	subagent       subagentState
-	lastMeta       agent.Metadata
+	lastTokens     int
 	modelInfo      llm.ModelInfo
 	effort         llm.Effort
 }
@@ -91,7 +90,7 @@ func newChat(name string, model modelBackend, opts ...Option) *Chat {
 	}
 	c.refreshModel()
 	c.register(command.Help(c))
-	c.register(command.Exit(commandContext{c}))
+	c.register(command.Exit(commandContext{c: c}))
 	for _, opt := range opts {
 		opt(c)
 	}

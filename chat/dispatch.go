@@ -61,8 +61,14 @@ func (c *Chat) Cancel() {
 
 func (c *Chat) process(ctx context.Context, text string) {
 	defer c.work.Done()
-	for ok := true; ok; text, ctx, ok = c.inbox.next() {
-		c.runItem(ctx, text)
+
+	c.runItem(ctx, text)
+	for {
+		queued, queuedCtx, ok := c.inbox.next()
+		if !ok {
+			return
+		}
+		c.runItem(queuedCtx, queued)
 	}
 }
 
@@ -70,29 +76,35 @@ func (c *Chat) runItem(ctx context.Context, text string) {
 	c.agentMu.Lock()
 	defer c.agentMu.Unlock()
 
-	leaveWork := c.enterWork(ctx)
-	defer leaveWork()
+	c.setStageStart(c.now())
+	defer c.setStageStart(time.Time{})
 
-	if strings.HasPrefix(text, "/") {
-		c.runCommand(ctx, text)
+	if cmd, args, ok := c.commandFor(text); ok {
+		c.runCommand(ctx, cmd, text, args)
 		return
 	}
 	c.turn(ctx, text)
 }
 
-func (c *Chat) runCommand(ctx context.Context, input string) {
-	name, args := splitCommand(strings.TrimPrefix(input, "/"))
-
-	cmd, ok := c.localCommand(name)
-	if !ok {
-		c.turn(ctx, input)
-		return
+func (c *Chat) commandFor(text string) (cmd command.Command, args string, ok bool) {
+	word, isCommand := strings.CutPrefix(text, "/")
+	if !isCommand {
+		return nil, "", false
 	}
 
+	name, args := splitCommand(word)
+	cmd, found := c.commands.Get(name)
+	if _, isSkill := cmd.(skillCommand); !found || isSkill {
+		return nil, "", false
+	}
+	return cmd, strings.TrimSpace(args), true
+}
+
+func (c *Chat) runCommand(ctx context.Context, cmd command.Command, input, args string) {
 	c.setPendingCommand(input)
 	defer c.setPendingCommand("")
 
-	cmd.Run(commandContext{c}, strings.TrimSpace(args))
+	cmd.Run(commandContext{c: c, ctx: ctx}, args)
 	c.refreshModel()
 }
 
@@ -104,12 +116,6 @@ func splitCommand(s string) (name, args string) {
 	return s[:i], s[i:]
 }
 
-func (c *Chat) localCommand(name string) (command.Command, bool) {
-	cmd, found := c.commands.Get(name)
-	_, isSkill := cmd.(skillCommand)
-	return cmd, found && !isSkill
-}
-
 func (c *Chat) setPendingCommand(input string) {
 	c.mutate(func() {
 		c.pendingCommand = input
@@ -117,15 +123,8 @@ func (c *Chat) setPendingCommand(input string) {
 	})
 }
 
-func (c *Chat) enterWork(ctx context.Context) (leave func()) {
+func (c *Chat) setStageStart(start time.Time) {
 	c.mu.Lock()
-	c.workCtx = ctx
-	c.stageStart = c.now()
+	c.stageStart = start
 	c.mu.Unlock()
-	return func() {
-		c.mu.Lock()
-		c.workCtx = nil
-		c.stageStart = time.Time{}
-		c.mu.Unlock()
-	}
 }
