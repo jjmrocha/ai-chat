@@ -26,7 +26,8 @@ func (cc commandContext) Quit() { cc.c.quit() }
 
 func (cc commandContext) Compact() {
 	ctx := cc.c.workContext()
-	cc.c.agent.CompactContext(ctx)
+	// The agent reports a failure through agentFeedback.ContextCompactionFailed.
+	_ = cc.c.agent.CompactContext(ctx)
 	if cancelledByUser(ctx) {
 		cc.c.append(Info, "Cancelled.")
 	}

@@ -37,7 +37,7 @@ func (f agentFeedback) TokensUsed(totalTokens, _ int) { f.c.setTokens(totalToken
 
 func (f agentFeedback) ContextCompacted() { f.c.append(Info, "Context compacted.") }
 
-func (f agentFeedback) ContextCompactionFailed() {
+func (f agentFeedback) ContextCompactionFailed(_ error) {
 	if cancelledByUser(f.c.workContext()) {
 		return
 	}

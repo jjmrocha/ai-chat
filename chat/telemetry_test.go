@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/jjmrocha/ai-toolkit/agent"
+	"github.com/jjmrocha/ai-toolkit/llm"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -47,9 +48,11 @@ func TestDefaultTelemetryFormatter(t *testing.T) {
 			ToolCalls:    2,
 			LLMDuration:  1300 * time.Millisecond,
 			ToolDuration: 500 * time.Millisecond,
-			PromptTokens: 1200,
-			OutputTokens: 412,
-			TotalTokens:  1500,
+			Stats: llm.Stats{
+				PromptTokens: 1200,
+				OutputTokens: 412,
+				TotalTokens:  1500,
+			},
 		}
 
 		// when
@@ -61,7 +64,7 @@ func TestDefaultTelemetryFormatter(t *testing.T) {
 
 	t.Run("input tokens only", func(t *testing.T) {
 		// given
-		meta := agent.Metadata{PromptTokens: 1200}
+		meta := agent.Metadata{Stats: llm.Stats{PromptTokens: 1200}}
 
 		// when
 		result := defaultTelemetryFormatter(meta)
@@ -72,7 +75,7 @@ func TestDefaultTelemetryFormatter(t *testing.T) {
 
 	t.Run("cached share shown after the prompt tokens", func(t *testing.T) {
 		// given
-		meta := agent.Metadata{PromptTokens: 12300, CacheReadTokens: 9840, OutputTokens: 850}
+		meta := agent.Metadata{Stats: llm.Stats{PromptTokens: 12300, CacheReadTokens: 9840, OutputTokens: 850}}
 
 		// when
 		result := defaultTelemetryFormatter(meta)
@@ -83,7 +86,7 @@ func TestDefaultTelemetryFormatter(t *testing.T) {
 
 	t.Run("cached share rounds down", func(t *testing.T) {
 		// given
-		meta := agent.Metadata{PromptTokens: 1000, CacheReadTokens: 999}
+		meta := agent.Metadata{Stats: llm.Stats{PromptTokens: 1000, CacheReadTokens: 999}}
 
 		// when
 		result := defaultTelemetryFormatter(meta)
@@ -94,7 +97,7 @@ func TestDefaultTelemetryFormatter(t *testing.T) {
 
 	t.Run("cached share below one percent hidden", func(t *testing.T) {
 		// given
-		meta := agent.Metadata{PromptTokens: 1000, CacheReadTokens: 5}
+		meta := agent.Metadata{Stats: llm.Stats{PromptTokens: 1000, CacheReadTokens: 5}}
 
 		// when
 		result := defaultTelemetryFormatter(meta)
@@ -105,7 +108,7 @@ func TestDefaultTelemetryFormatter(t *testing.T) {
 
 	t.Run("cached tokens without prompt tokens hidden", func(t *testing.T) {
 		// given
-		meta := agent.Metadata{CacheReadTokens: 50, OutputTokens: 10}
+		meta := agent.Metadata{Stats: llm.Stats{CacheReadTokens: 50, OutputTokens: 10}}
 
 		// when
 		result := defaultTelemetryFormatter(meta)
@@ -126,7 +129,7 @@ func TestDefaultTelemetryFormatter(t *testing.T) {
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
 				// given
-				meta := agent.Metadata{OutputTokens: 100, StopReason: tc.stopReason}
+				meta := agent.Metadata{Stats: llm.Stats{OutputTokens: 100}, StopReason: tc.stopReason}
 
 				// when
 				result := defaultTelemetryFormatter(meta)
@@ -139,7 +142,7 @@ func TestDefaultTelemetryFormatter(t *testing.T) {
 
 	t.Run("normal stop reason not flagged", func(t *testing.T) {
 		// given
-		meta := agent.Metadata{OutputTokens: 100, StopReason: "end_turn"}
+		meta := agent.Metadata{Stats: llm.Stats{OutputTokens: 100}, StopReason: "end_turn"}
 
 		// when
 		result := defaultTelemetryFormatter(meta)

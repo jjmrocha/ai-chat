@@ -49,7 +49,7 @@ func run(ctx context.Context) error {
 	}
 	defer agt.Close()
 
-	core := chat.New("CHAT", agt, chat.WithDefaultCommands())
+	core := chat.New("CHAT", agt, model, chat.WithDefaultCommands())
 
 	session := agent.SessionConfig{Prompt: "You are a helpful assistant."}
 	agt.StartSession(session)
@@ -58,7 +58,7 @@ func run(ctx context.Context) error {
 }
 ```
 
-- `/model`, `/effort` and the status line use the agent's model client, `agt.LLM()`.
+- `/model`, `/effort` and the status line use `model`, the model client that was passed to `agent.New`.
 - Call `chat.New` before `StartSession`. The agent reports a resumed session only to the chat that exists when the session starts.
 - [joe](https://github.com/jjmrocha/joe), a coding agent, and [warren](https://github.com/jjmrocha/warren), a financial analyst, are built this way.
 
@@ -76,7 +76,7 @@ The full API reference is on
 ### `chat`
 
 ```go
-core := chat.New("CHAT", agt,
+core := chat.New("CHAT", agt, model,
 	chat.WithDefaultCommands(),
 	chat.WithMCP(mcpManager),
 	chat.WithSkills(collection),
@@ -96,7 +96,7 @@ core := chat.New("CHAT", agt,
 To use the chat without a terminal, wait for the turn to end and read the transcript:
 
 ```go
-core := chat.New("CHAT", agt)
+core := chat.New("CHAT", agt, model)
 agt.StartSession(session)
 
 core.Submit("hello")

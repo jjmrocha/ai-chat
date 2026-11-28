@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/jjmrocha/ai-chat/command"
@@ -67,10 +68,11 @@ func TestCancelledCompactReportsCancelledInsteadOfFailure(t *testing.T) {
 	started := make(chan bool, 1)
 	var c *Chat
 	backend := &mockedAgentBackend{
-		compactContextFunc: func(ctx context.Context) {
+		compactContextFunc: func(ctx context.Context) error {
 			started <- true
 			<-ctx.Done()
-			agentFeedback{c}.ContextCompactionFailed()
+			agentFeedback{c}.ContextCompactionFailed(ctx.Err())
+			return ctx.Err()
 		},
 	}
 	c, _ = newTestChat(t, backend, WithCompactCommand())
@@ -89,7 +91,11 @@ func TestFailedCompactIsReported(t *testing.T) {
 	// given
 	var c *Chat
 	backend := &mockedAgentBackend{
-		compactContextFunc: func(context.Context) { agentFeedback{c}.ContextCompactionFailed() },
+		compactContextFunc: func(context.Context) error {
+			err := errors.New("summary failed")
+			agentFeedback{c}.ContextCompactionFailed(err)
+			return err
+		},
 	}
 	c, _ = newTestChat(t, backend, WithCompactCommand())
 

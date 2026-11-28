@@ -636,7 +636,10 @@ func TestContextCompactedIsReported(t *testing.T) {
 	// given
 	var c *Chat
 	backend := &mockedAgentBackend{
-		compactContextFunc: func(context.Context) { agentFeedback{c}.ContextCompacted() },
+		compactContextFunc: func(context.Context) error {
+			agentFeedback{c}.ContextCompacted()
+			return nil
+		},
 	}
 	c, _ = newTestChat(t, backend, WithCompactCommand())
 
@@ -819,11 +822,12 @@ func TestCancelWhileIdleChangesNothing(t *testing.T) {
 
 func TestNewShowsTheModelOfTheAgent(t *testing.T) {
 	// given
-	ag, err := agent.New(agent.Config{}, newModelServer(t, answerReply))
+	model := newModelServer(t, answerReply)
+	ag, err := agent.New(agent.Config{}, model)
 	require.NoError(t, err)
 
 	// when
-	result := New("TEST", ag).status()
+	result := New("TEST", ag, model).status()
 
 	// then
 	assert.Equal(t, "test", result.Model)

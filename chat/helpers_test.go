@@ -13,7 +13,7 @@ import (
 type mockedAgentBackend struct {
 	mu                 sync.Mutex
 	processFunc        func(ctx context.Context, input string) (*agent.Response, error)
-	compactContextFunc func(ctx context.Context)
+	compactContextFunc func(ctx context.Context) error
 	resetSessionFunc   func() error
 	messages           []llm.Message
 
@@ -31,10 +31,11 @@ func (m *mockedAgentBackend) Process(ctx context.Context, input string) (*agent.
 	return fn(ctx, input)
 }
 
-func (m *mockedAgentBackend) CompactContext(ctx context.Context) {
-	if m.compactContextFunc != nil {
-		m.compactContextFunc(ctx)
+func (m *mockedAgentBackend) CompactContext(ctx context.Context) error {
+	if m.compactContextFunc == nil {
+		return nil
 	}
+	return m.compactContextFunc(ctx)
 }
 
 func (m *mockedAgentBackend) ResetSession() error {

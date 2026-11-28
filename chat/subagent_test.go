@@ -78,7 +78,7 @@ func newSubagentManager(t *testing.T, replies ...string) *subagent.Manager {
 	child, err := agent.New(agent.Config{}, newModelServer(t, replies...))
 	require.NoError(t, err)
 	manager := subagent.NewManager()
-	require.NoError(t, manager.Register(subagent.Config{Name: "explore"}, child, newEchoToolBox(t), nil))
+	require.NoError(t, manager.Register(subagent.Config{Name: "explore", Agent: child, ToolBox: newEchoToolBox(t)}))
 	return manager
 }
 

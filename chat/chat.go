@@ -14,7 +14,7 @@ import (
 
 type agentBackend interface {
 	Process(ctx context.Context, input string) (*agent.Response, error)
-	CompactContext(ctx context.Context)
+	CompactContext(ctx context.Context) error
 	ResetSession() error
 	Messages() []llm.Message
 }
@@ -59,9 +59,9 @@ type Chat struct {
 	effort         llm.Effort
 }
 
-// New creates a Chat named name that drives ag, applying opts in order. /model
-// and /effort use ag's model client, ag.LLM(), to switch the model and effort ag
-// runs on, and [Chat.StatusText] shows them.
+// New creates a Chat named name that drives ag, applying opts in order. model
+// is the client ag runs on, the one passed to agent.New: /model and /effort use
+// it to switch the model and effort, and [Chat.StatusText] shows them.
 //
 // The name appears in the front-end's title bar and may be empty. The /help and
 // /exit commands are always registered; every other command comes from an
@@ -72,8 +72,8 @@ type Chat struct {
 // back only one Chat. Start the agent's session after New: the agent reports a
 // resumed conversation only to the feedback receiver installed when the
 // session starts, and only then does the Chat replay it into the transcript.
-func New(name string, ag *agent.Agent, opts ...Option) *Chat {
-	c := newChat(name, ag.LLM(), opts...)
+func New(name string, ag *agent.Agent, model *llm.LLM, opts ...Option) *Chat {
+	c := newChat(name, model, opts...)
 	c.agent = ag
 	ag.SetFeedback(agentFeedback{c})
 	return c
