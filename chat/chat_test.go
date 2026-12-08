@@ -683,7 +683,7 @@ func TestConcurrentSubmitsAllRunAndLeaveNothingQueued(t *testing.T) {
 func TestHelpListsEveryRegisteredCommand(t *testing.T) {
 	// given
 	backend := &mockedAgentBackend{}
-	c, _ := newTestChat(t, backend, WithDefaultCommands())
+	c, _ := newTestChat(t, backend, WithDefaultCommands(), WithModelCommand(nil))
 
 	// when
 	c.Submit("/help")
@@ -823,11 +823,11 @@ func TestCancelWhileIdleChangesNothing(t *testing.T) {
 func TestNewShowsTheModelOfTheAgent(t *testing.T) {
 	// given
 	model := newModelServer(t, answerReply)
-	ag, err := agent.New(agent.Config{}, model)
+	ag, err := agent.New(t.Context(), agent.Config{Model: "test"}, model)
 	require.NoError(t, err)
 
 	// when
-	result := New("TEST", ag, model).status()
+	result := New("TEST", ag).status()
 
 	// then
 	assert.Equal(t, "test", result.Model)

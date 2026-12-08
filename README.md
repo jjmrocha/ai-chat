@@ -32,23 +32,28 @@ A terminal chat agent on a local Ollama model:
 func run(ctx context.Context) error {
 	modelCfg := llm.Config{
 		Provider: llm.ProviderOllama,
-		Model:    "qwen3:8b",
 	}
 
-	model, err := llm.New(ctx, modelCfg)
+	model, err := llm.New(modelCfg)
 	if err != nil {
 		return err
 	}
 
-	agentCfg := agent.Config{MaxIterations: 10}
+	agentCfg := agent.Config{
+		Model:         "qwen3:8b",
+		MaxIterations: 10,
+	}
 
-	agt, err := agent.New(agentCfg, model)
+	agt, err := agent.New(ctx, agentCfg, model)
 	if err != nil {
 		return err
 	}
 	defer agt.Close()
 
-	core := chat.New("CHAT", agt, model, chat.WithDefaultCommands())
+	core := chat.New("CHAT", agt,
+		chat.WithDefaultCommands(),
+		chat.WithModelCommand([]string{"qwen3:8b", "llama3.2"}),
+	)
 
 	session := agent.SessionConfig{Prompt: "You are a helpful assistant."}
 	agt.StartSession(session)
@@ -57,9 +62,9 @@ func run(ctx context.Context) error {
 }
 ```
 
-Pass `chat.New` the same model client that you gave to `agent.New`, because `/model`,
-`/effort` and the status line work on it. Call `chat.New` before `StartSession`: the
-agent reports a resumed session only to the chat that exists when the session starts.
+The agent holds the model and the effort, so `/model`, `/effort` and the status line work
+on the agent. Call `chat.New` before `StartSession`: the agent reports a resumed session
+only to the chat that exists when the session starts.
 
 [joe](https://github.com/jjmrocha/joe), a coding agent, and
 [warren](https://github.com/jjmrocha/warren), a financial analyst, are built this way.
@@ -78,8 +83,9 @@ The full API reference is on
 ### `chat`
 
 ```go
-core := chat.New("CHAT", agt, model,
+core := chat.New("CHAT", agt,
 	chat.WithDefaultCommands(),
+	chat.WithModelCommand(models),
 	chat.WithMCP(mcpManager),
 	chat.WithSkills(collection),
 	chat.WithSkillCommand("git-release", "Draft release notes"),
@@ -107,7 +113,7 @@ To use the chat without a terminal, submit the input, wait for it to finish and 
 transcript:
 
 ```go
-core := chat.New("CHAT", agt, model)
+core := chat.New("CHAT", agt)
 agt.StartSession(session)
 
 core.Submit("hello")
@@ -131,7 +137,7 @@ stop.
 | --- | --- | --- |
 | *(always)* | `/help` | Lists every registered command |
 | *(always)* | `/exit` | Quits |
-| `WithDefaultCommands` | `/model [name]` | Lists the models, or changes to the named model |
+| `WithModelCommand(models)` | `/model [name]` | Lists the models, or changes to one of them |
 | `WithDefaultCommands` | `/effort [level]` | Lists the effort levels (`off`, `low`, `medium`, `max`), or changes to one |
 | `WithDefaultCommands` | `/compact` | Summarizes the older turns now |
 | `WithDefaultCommands` | `/clear` | Starts a new conversation |
@@ -139,9 +145,10 @@ stop.
 | `WithSkills(coll)` | `/skills` | Lists the skills |
 | `WithSkillCommand(name, desc)` | `/name [text]` | Sends the input, as typed, to the agent |
 
-`WithDefaultCommands` adds `/model`, `/effort`, `/compact` and `/clear`. To add only one
-of them, use `WithModelCommand`, `WithEffortCommand`, `WithCompactCommand` or
-`WithClearCommand`. With only one MCP server registered, `/mcp on` and `/mcp off` need no
+`WithDefaultCommands` adds `/effort`, `/compact` and `/clear`. To add only one of them,
+use `WithEffortCommand`, `WithCompactCommand` or `WithClearCommand`. `WithModelCommand`
+takes the models that `/model` offers. It adds the agent's model first when the list does
+not have it. With only one MCP server registered, `/mcp on` and `/mcp off` need no
 server name.
 
 A skill command runs no code of its own. The agent gets the input as typed, for example
@@ -162,7 +169,7 @@ func (pingCmd) Run(ctx command.Context, args string) {
 ```
 
 ```go
-core := chat.New("CHAT", agt, model, chat.WithCommand(pingCmd{}))
+core := chat.New("CHAT", agt, chat.WithCommand(pingCmd{}))
 ```
 
 `Help` returns only the description, and `/help` adds the name and aligns the columns.

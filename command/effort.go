@@ -7,7 +7,7 @@ import (
 	"github.com/jjmrocha/go-algo/fn"
 )
 
-// EffortSwitcher is the model client /effort drives. *llm.LLM satisfies it.
+// EffortSwitcher is what /effort drives. *agent.Agent satisfies it.
 type EffortSwitcher interface {
 	// ChangeEffort switches the reasoning effort, returning an error for an
 	// unsupported level.

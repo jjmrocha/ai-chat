@@ -53,7 +53,7 @@ func newModelServer(t *testing.T, replies ...string) *llm.LLM {
 	}))
 	t.Cleanup(server.Close)
 
-	model, err := llm.New(t.Context(), llm.Config{Provider: llm.ProviderOllama, Model: "test", BaseURL: server.URL})
+	model, err := llm.New(llm.Config{Provider: llm.ProviderOllama, BaseURL: server.URL})
 	require.NoError(t, err)
 	return model
 }
@@ -75,7 +75,7 @@ func newEchoToolBox(t *testing.T) *tools.ToolBox {
 
 func newSubagentManager(t *testing.T, replies ...string) *subagent.Manager {
 	t.Helper()
-	child, err := agent.New(agent.Config{}, newModelServer(t, replies...))
+	child, err := agent.New(t.Context(), agent.Config{Model: "test"}, newModelServer(t, replies...))
 	require.NoError(t, err)
 	manager := subagent.NewManager()
 	require.NoError(t, manager.Register(subagent.Config{Name: "explore", Agent: child, ToolBox: newEchoToolBox(t)}))

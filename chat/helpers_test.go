@@ -59,7 +59,6 @@ type mockedModelBackend struct {
 	mu              sync.Mutex
 	info            llm.ModelInfo
 	effort          llm.Effort
-	models          []string
 	changeModelErr  error
 	changeEffortErr error
 
@@ -78,10 +77,6 @@ func (m *mockedModelBackend) Effort() llm.Effort {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.effort
-}
-
-func (m *mockedModelBackend) AvailableModels() []string {
-	return m.models
 }
 
 func (m *mockedModelBackend) ChangeModel(_ context.Context, model string) (*llm.ModelInfo, error) {

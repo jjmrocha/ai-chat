@@ -110,10 +110,9 @@ func TestStatusShowsZeroContextPercentWithoutAContextSize(t *testing.T) {
 func TestStatusShowsTheModelChosenWithTheModelCommand(t *testing.T) {
 	// given
 	model := &mockedModelBackend{
-		info:   llm.ModelInfo{Name: "m1"},
-		models: []string{"m1", "other"},
+		info: llm.ModelInfo{Name: "m1"},
 	}
-	c, _ := newTestChatWithModel(t, &mockedAgentBackend{}, model, WithModelCommand())
+	c, _ := newTestChatWithModel(t, &mockedAgentBackend{}, model, WithModelCommand([]string{"m1", "other"}))
 
 	// when
 	c.Submit("/model other")
@@ -126,10 +125,9 @@ func TestStatusShowsTheModelChosenWithTheModelCommand(t *testing.T) {
 func TestStatusShowsAModelChangeMadeByAnyCommand(t *testing.T) {
 	// given
 	model := &mockedModelBackend{
-		info:   llm.ModelInfo{Name: "m1"},
-		models: []string{"m1", "other"},
+		info: llm.ModelInfo{Name: "m1"},
 	}
-	c, _ := newTestChatWithModel(t, &mockedAgentBackend{}, model, WithCommand(command.Model(model)))
+	c, _ := newTestChatWithModel(t, &mockedAgentBackend{}, model, WithCommand(command.Model(model, []string{"m1", "other"})))
 
 	// when
 	c.Submit("/model other")
@@ -156,11 +154,10 @@ func TestStatusTextDoesNotWaitForAModelChange(t *testing.T) {
 	// given
 	model := &mockedModelBackend{
 		info:     llm.ModelInfo{Name: "m1"},
-		models:   []string{"m1", "other"},
 		changing: make(chan struct{}),
 		release:  make(chan struct{}),
 	}
-	c, _ := newTestChatWithModel(t, &mockedAgentBackend{}, model, WithModelCommand())
+	c, _ := newTestChatWithModel(t, &mockedAgentBackend{}, model, WithModelCommand([]string{"m1", "other"}))
 	c.Submit("/model other")
 	<-model.changing
 	defer c.Wait()

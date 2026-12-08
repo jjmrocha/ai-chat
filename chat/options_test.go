@@ -10,6 +10,7 @@ import (
 	"github.com/jjmrocha/ai-toolkit/llm"
 	"github.com/jjmrocha/ai-toolkit/mcp"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func commandNames(c *Chat) []string {
@@ -39,8 +40,40 @@ func TestWithDefaultCommands(t *testing.T) {
 	result := commandNames(c)
 
 	// then
-	expected := []string{"clear", "compact", "effort", "exit", "help", "model"}
+	expected := []string{"clear", "compact", "effort", "exit", "help"}
 	assert.Equal(t, expected, result)
+}
+
+func TestWithModelCommand(t *testing.T) {
+	t.Run("offers the agent's model first when the list does not have it", func(t *testing.T) {
+		// given
+		model := &mockedModelBackend{info: llm.ModelInfo{Name: "m1"}}
+		c, _ := newTestChatWithModel(t, &mockedAgentBackend{}, model, WithModelCommand([]string{"other"}))
+
+		// when
+		c.Submit("/model")
+		c.Wait()
+
+		// then
+		lines := transcript(c)
+		require.NotEmpty(t, lines)
+		assert.Equal(t, "Models:\n  m1\n  other", lines[len(lines)-1].Text)
+	})
+
+	t.Run("keeps the list as given when it has the agent's model", func(t *testing.T) {
+		// given
+		model := &mockedModelBackend{info: llm.ModelInfo{Name: "m1"}}
+		c, _ := newTestChatWithModel(t, &mockedAgentBackend{}, model, WithModelCommand([]string{"other", "m1"}))
+
+		// when
+		c.Submit("/model")
+		c.Wait()
+
+		// then
+		lines := transcript(c)
+		require.NotEmpty(t, lines)
+		assert.Equal(t, "Models:\n  other\n  m1", lines[len(lines)-1].Text)
+	})
 }
 
 type stubSkills struct{ names []string }

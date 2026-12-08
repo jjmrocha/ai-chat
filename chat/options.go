@@ -1,6 +1,8 @@
 package chat
 
 import (
+	"slices"
+
 	"github.com/jjmrocha/ai-chat/command"
 	"github.com/jjmrocha/ai-toolkit/subagent"
 )
@@ -15,10 +17,21 @@ func WithCommand(cmd command.Command) Option {
 	return func(c *Chat) { c.register(cmd) }
 }
 
-// WithModelCommand registers /model, which lists the available models or
-// switches the active one.
-func WithModelCommand() Option {
-	return func(c *Chat) { c.register(command.Model(c.model)) }
+// WithModelCommand registers /model, which lists models or switches the agent
+// to one of them. The agent's model when the option is applied is added first
+// when models does not list it, so an empty models offers only that model.
+func WithModelCommand(models []string) Option {
+	return func(c *Chat) {
+		c.register(command.Model(c.model, withModel(models, c.model.ModelInfo().Name)))
+	}
+}
+
+func withModel(models []string, model string) []string {
+	if slices.Contains(models, model) {
+		return slices.Clone(models)
+	}
+
+	return append([]string{model}, models...)
 }
 
 // WithEffortCommand registers /effort, which lists the reasoning effort levels
@@ -64,12 +77,11 @@ func WithSubagents(mgr *subagent.Manager) Option {
 }
 
 // WithDefaultCommands registers every built-in command that needs no external
-// dependency: /model, /effort, /compact and /clear. /mcp and /skills take a
-// collaborator and so have their own options.
+// dependency: /effort, /compact and /clear. /model takes its list of models, and
+// /mcp and /skills take a collaborator, so they have their own options.
 func WithDefaultCommands() Option {
 	return func(c *Chat) {
 		for _, opt := range []Option{
-			WithModelCommand(),
 			WithEffortCommand(),
 			WithCompactCommand(),
 			WithClearCommand(),

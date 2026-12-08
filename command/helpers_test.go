@@ -8,15 +8,7 @@ import (
 )
 
 type mockedModelSwitcher struct {
-	availableModelsFunc func() []string
-	changeModelFunc     func(ctx context.Context, name string) (*llm.ModelInfo, error)
-}
-
-func (m *mockedModelSwitcher) AvailableModels() []string {
-	if m.availableModelsFunc == nil {
-		return nil
-	}
-	return m.availableModelsFunc()
+	changeModelFunc func(ctx context.Context, name string) (*llm.ModelInfo, error)
 }
 
 func (m *mockedModelSwitcher) ChangeModel(ctx context.Context, name string) (*llm.ModelInfo, error) {
