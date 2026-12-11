@@ -104,7 +104,8 @@ The status line comes from a copy of the model details that the core keeps and
 refreshes after every command. Because of that copy, the status line keeps drawing
 while `/model` waits for the provider. `WithStatusFormatter` changes how the status line
 looks, and `WithTelemetryFormatter` changes the line printed after each turn. A nil
-formatter keeps the default.
+formatter keeps the default. To add to the default line instead of replacing it, call
+`DefaultTelemetryFormatter` from your formatter.
 
 Before the core stores any text, it removes escape sequences and control characters,
 except newlines and tabs.

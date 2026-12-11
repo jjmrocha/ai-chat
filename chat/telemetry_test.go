@@ -14,7 +14,7 @@ func TestDefaultTelemetryFormatter(t *testing.T) {
 		// given
 
 		// when
-		result := defaultTelemetryFormatter(agent.Metadata{})
+		result := DefaultTelemetryFormatter(agent.Metadata{})
 
 		// then
 		assert.Empty(t, result)
@@ -25,7 +25,7 @@ func TestDefaultTelemetryFormatter(t *testing.T) {
 		meta := agent.Metadata{ToolCalls: 3}
 
 		// when
-		result := defaultTelemetryFormatter(meta)
+		result := DefaultTelemetryFormatter(meta)
 
 		// then
 		assert.Equal(t, " 3 tool calls", result)
@@ -36,7 +36,7 @@ func TestDefaultTelemetryFormatter(t *testing.T) {
 		meta := agent.Metadata{ToolCalls: 1}
 
 		// when
-		result := defaultTelemetryFormatter(meta)
+		result := DefaultTelemetryFormatter(meta)
 
 		// then
 		assert.Equal(t, " 1 tool call", result)
@@ -56,7 +56,7 @@ func TestDefaultTelemetryFormatter(t *testing.T) {
 		}
 
 		// when
-		result := defaultTelemetryFormatter(meta)
+		result := DefaultTelemetryFormatter(meta)
 
 		// then
 		assert.Equal(t, " 2 tool calls · 1s llm · 500ms tools · ↑1.20K ↓412 tokens", result)
@@ -67,7 +67,7 @@ func TestDefaultTelemetryFormatter(t *testing.T) {
 		meta := agent.Metadata{Stats: llm.Stats{PromptTokens: 1200}}
 
 		// when
-		result := defaultTelemetryFormatter(meta)
+		result := DefaultTelemetryFormatter(meta)
 
 		// then
 		assert.Equal(t, " ↑1.20K tokens", result)
@@ -78,7 +78,7 @@ func TestDefaultTelemetryFormatter(t *testing.T) {
 		meta := agent.Metadata{Stats: llm.Stats{PromptTokens: 12300, CacheReadTokens: 9840, OutputTokens: 850}}
 
 		// when
-		result := defaultTelemetryFormatter(meta)
+		result := DefaultTelemetryFormatter(meta)
 
 		// then
 		assert.Equal(t, " ↑12.30K (80% cached) ↓850 tokens", result)
@@ -89,7 +89,7 @@ func TestDefaultTelemetryFormatter(t *testing.T) {
 		meta := agent.Metadata{Stats: llm.Stats{PromptTokens: 1000, CacheReadTokens: 999}}
 
 		// when
-		result := defaultTelemetryFormatter(meta)
+		result := DefaultTelemetryFormatter(meta)
 
 		// then
 		assert.Equal(t, " ↑1K (99% cached) tokens", result)
@@ -100,7 +100,7 @@ func TestDefaultTelemetryFormatter(t *testing.T) {
 		meta := agent.Metadata{Stats: llm.Stats{PromptTokens: 1000, CacheReadTokens: 5}}
 
 		// when
-		result := defaultTelemetryFormatter(meta)
+		result := DefaultTelemetryFormatter(meta)
 
 		// then
 		assert.Equal(t, " ↑1K tokens", result)
@@ -111,7 +111,7 @@ func TestDefaultTelemetryFormatter(t *testing.T) {
 		meta := agent.Metadata{Stats: llm.Stats{CacheReadTokens: 50, OutputTokens: 10}}
 
 		// when
-		result := defaultTelemetryFormatter(meta)
+		result := DefaultTelemetryFormatter(meta)
 
 		// then
 		assert.Equal(t, " ↓10 tokens", result)
@@ -132,7 +132,7 @@ func TestDefaultTelemetryFormatter(t *testing.T) {
 				meta := agent.Metadata{Stats: llm.Stats{OutputTokens: 100}, StopReason: tc.stopReason}
 
 				// when
-				result := defaultTelemetryFormatter(meta)
+				result := DefaultTelemetryFormatter(meta)
 
 				// then
 				assert.Contains(t, result, "truncated")
@@ -145,7 +145,7 @@ func TestDefaultTelemetryFormatter(t *testing.T) {
 		meta := agent.Metadata{Stats: llm.Stats{OutputTokens: 100}, StopReason: "end_turn"}
 
 		// when
-		result := defaultTelemetryFormatter(meta)
+		result := DefaultTelemetryFormatter(meta)
 
 		// then
 		assert.Equal(t, " ↓100 tokens", result)

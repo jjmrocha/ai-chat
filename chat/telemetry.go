@@ -12,7 +12,7 @@ import (
 // an empty string to append nothing. Install one with [WithTelemetryFormatter].
 type TelemetryFormatter func(agent.Metadata) string
 
-func defaultTelemetryFormatter(meta agent.Metadata) string {
+func DefaultTelemetryFormatter(meta agent.Metadata) string {
 	var parts []string
 	if meta.ToolCalls > 0 {
 		parts = append(parts, plural(meta.ToolCalls, "tool call"))

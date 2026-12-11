@@ -83,7 +83,7 @@ func newChat(name string, model modelBackend, opts ...Option) *Chat {
 		name:         name,
 		model:        model,
 		commands:     treemap.New[string, command.Command](strings.Compare),
-		telemetryFmt: defaultTelemetryFormatter,
+		telemetryFmt: DefaultTelemetryFormatter,
 		statusFmt:    defaultStatusFormatter,
 		now:          time.Now,
 		inbox:        newInbox(),
