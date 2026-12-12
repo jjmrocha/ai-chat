@@ -20,6 +20,11 @@ func (m *mockedModelSwitcher) ChangeModel(ctx context.Context, name string) (*ll
 
 type mockedEffortSwitcher struct {
 	changeEffortFunc func(e llm.Effort) error
+	info             llm.ModelInfo
+}
+
+func (m *mockedEffortSwitcher) ModelInfo() *llm.ModelInfo {
+	return &m.info
 }
 
 func (m *mockedEffortSwitcher) ChangeEffort(e llm.Effort) error {

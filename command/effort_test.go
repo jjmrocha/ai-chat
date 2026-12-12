@@ -65,4 +65,57 @@ func TestEffortCommand(t *testing.T) {
 		}
 	})
 
+	t.Run("leaves off out of the list when the model must reason", func(t *testing.T) {
+		// given
+		effort := &mockedEffortSwitcher{info: llm.ModelInfo{Capabilities: llm.Capabilities{ReasoningRequired: true}}}
+		ctx := &mockedContext{}
+
+		// when
+		Effort(effort).Run(ctx, "")
+
+		// then
+		if assert.Len(t, ctx.printed, 1) {
+			assert.Equal(t, infoStream, ctx.printed[0].kind)
+			assert.Equal(t, "Effort levels:\n  low\n  medium\n  max", ctx.printed[0].text)
+		}
+	})
+
+	t.Run("rejects off without switching when the model must reason", func(t *testing.T) {
+		// given
+		switched := false
+		effort := &mockedEffortSwitcher{
+			changeEffortFunc: func(llm.Effort) error {
+				switched = true
+				return nil
+			},
+			info: llm.ModelInfo{Capabilities: llm.Capabilities{ReasoningRequired: true}},
+		}
+		ctx := &mockedContext{}
+
+		// when
+		Effort(effort).Run(ctx, "off")
+
+		// then
+		assert.False(t, switched)
+		if assert.Len(t, ctx.printed, 1) {
+			assert.Equal(t, errorStream, ctx.printed[0].kind)
+			assert.Equal(t, "Effort must be: low, medium, max", ctx.printed[0].text)
+		}
+	})
+
+	t.Run("follows the current model after it changes", func(t *testing.T) {
+		// given
+		effort := &mockedEffortSwitcher{info: llm.ModelInfo{Capabilities: llm.Capabilities{ReasoningRequired: true}}}
+		ctx := &mockedContext{}
+		command := Effort(effort)
+		effort.info.Capabilities.ReasoningRequired = false
+
+		// when
+		command.Run(ctx, "off")
+
+		// then
+		if assert.Len(t, ctx.printed, 1) {
+			assert.Equal(t, "Effort: off", ctx.printed[0].text)
+		}
+	})
 }

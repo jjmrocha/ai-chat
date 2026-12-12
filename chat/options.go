@@ -35,7 +35,7 @@ func withModel(models []string, model string) []string {
 }
 
 // WithEffortCommand registers /effort, which lists the reasoning effort levels
-// or switches to one.
+// the current model accepts or switches to one.
 func WithEffortCommand() Option {
 	return func(c *Chat) { c.register(command.Effort(c.model)) }
 }
