@@ -139,7 +139,7 @@ stop.
 | *(always)* | `/help` | Lists every registered command |
 | *(always)* | `/exit` | Quits |
 | `WithModelCommand(models)` | `/model [name]` | Lists the models, or changes to one of them |
-| `WithDefaultCommands` | `/effort [level]` | Lists the effort levels (`off`, `low`, `medium`, `max`), or changes to one. A model that cannot stop reasoning has no `off` |
+| `WithDefaultCommands` | `/effort [level]` | Lists the effort levels (`off`, `low`, `medium`, `max`), or changes to one. It offers only the levels the model accepts |
 | `WithDefaultCommands` | `/compact` | Summarizes the older turns now |
 | `WithDefaultCommands` | `/clear` | Starts a new conversation |
 | `WithMCP(mgr)` | `/mcp [on\|off] [name]` | Lists the MCP servers, or starts or stops one |

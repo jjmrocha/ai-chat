@@ -139,7 +139,10 @@ func TestStatusShowsAModelChangeMadeByAnyCommand(t *testing.T) {
 
 func TestStatusShowsTheEffortChosenWithTheEffortCommand(t *testing.T) {
 	// given
-	model := &mockedModelBackend{effort: llm.EffortOff}
+	model := &mockedModelBackend{
+		info:   llm.ModelInfo{Capabilities: llm.Capabilities{Reasoning: true}},
+		effort: llm.EffortOff,
+	}
 	c, _ := newTestChatWithModel(t, &mockedAgentBackend{}, model, WithEffortCommand())
 
 	// when
