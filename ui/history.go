@@ -47,10 +47,6 @@ func (h *history) newer() (string, bool) {
 	return h.entries[h.idx], true
 }
 
-func (m *model) remember(text string) {
-	m.history.add(text)
-}
-
 func (m *model) recallOlder() bool {
 	if m.input.Line() > 0 {
 		return false
@@ -68,13 +64,7 @@ func (m *model) recallNewer() bool {
 func (m *model) recall(text string, ok bool) bool {
 	if ok {
 		m.setInput(text)
-		m.completer.update(text)
 		m.completer.close()
 	}
 	return ok
-}
-
-func (m *model) setInput(text string) {
-	m.input.SetValue(text)
-	m.input.CursorEnd()
 }

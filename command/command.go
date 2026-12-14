@@ -2,60 +2,43 @@ package command
 
 import "context"
 
-// Context is what a running command may do to the session. It is deliberately
-// narrow: a command that needs more than this is given its own collaborator at
-// construction instead.
+// Context is what a running command can do to the chat.
 type Context interface {
-	// Info appends command output to the transcript. Pass undecorated text;
-	// the front-end styles it.
+	// Info adds text to the transcript. To report a failure, return an error
+	// from [Command].Run instead.
 	Info(text string)
 
-	// Error appends a failure message to the transcript. Pass undecorated
-	// text; the front-end styles it.
-	Error(text string)
-
-	// Clear resets the conversation, returning the agent's error if the
-	// session could not be reset.
+	// Clear starts a new conversation and empties the transcript.
 	Clear() error
 
-	// Compact forces context compaction. It reports the outcome in the
-	// transcript rather than returning it.
-	Compact()
+	// Compact summarizes the older turns. The transcript shows the result, so
+	// Compact returns an error only when the command was cancelled.
+	Compact() error
 
-	// Context is cancelled when the user cancels the running command or the
-	// session closes. Pass it to anything the command waits on, so a slow
-	// command can be interrupted.
+	// Context is cancelled when the user cancels the command or the chat closes.
+	// Pass it to everything that the command waits for.
 	Context() context.Context
 }
 
-// Command is a slash command. Register an implementation with
-// chat.WithCommand to have it dispatched like a built-in.
-//
-// Run is called on the core's worker goroutine, one command at a time, so an
-// implementation need not guard against concurrent runs — but a slow Run blocks
-// every queued input behind it.
+// Command is a slash command. Commands run one at a time, so Run needs no
+// locking, but a slow Run delays the input queued behind it.
 type Command interface {
-	// Name is the command word without its leading slash, such as "model".
+	// Name is the command word without the slash, such as "model".
 	Name() string
 
-	// Help is the one-line description /help shows. Return the description
-	// only: no leading slash, no name, no padding.
+	// Help is the description in /help, without the name of the command.
 	Help() string
 
-	// Run executes the command. args is everything after the command word,
-	// trimmed, and is empty when nothing followed it.
-	Run(ctx Context, args string)
+	// Run executes the command. args is the trimmed text after the command word.
+	// If it returns an error, the transcript shows the error, or "Cancelled." when
+	// the command was cancelled.
+	Run(ctx Context, args string) error
 }
 
-// Argumented is the optional half of [Command] for commands that take
-// arguments. /help appends the spec after the name, so returning "[name]" from
-// a command called "model" renders as "/model [name]".
-//
-// It is detected by type assertion, so the receiver must match the value that
-// was registered: declaring Args on *T while registering a T silently renders
-// as a bare name.
+// Argumented is an optional interface for a [Command] that takes arguments.
+// Implement Args on the type that you register: if Args has a pointer receiver
+// and you register a value, /help does not show the arguments.
 type Argumented interface {
-	// Args is the argument spec shown in /help, such as "[on|off] [name]".
-	// Return an empty string to render the name alone.
+	// Args describes the arguments in /help, such as "[on|off] [name]".
 	Args() string
 }

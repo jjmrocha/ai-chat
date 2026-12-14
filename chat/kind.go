@@ -1,27 +1,25 @@
 package chat
 
-// Kind classifies a transcript line so a front-end can style it. The core
-// stores plain text and never decorates it; choosing a color, glyph or layout
-// per Kind is the renderer's job.
+// Kind says what a transcript [Line] is, so the front-end can style it.
 type Kind int
 
-// The kinds of transcript line a front-end may be asked to render.
+// The kinds of [Line].
 const (
-	// User is input the person typed.
+	// User is input from the user.
 	User Kind = iota
 
-	// Reply is the agent's answer, conventionally rendered as markdown.
+	// Reply is text from the agent, in Markdown.
 	Reply
 
-	// Info is command output, such as a list of models.
+	// Info is command output or a notice, such as "Cancelled.".
 	Info
 
-	// Error is a failed turn or command.
+	// Error is a failed turn, command or context compaction.
 	Error
 
-	// Activity is a tool call. Its Detail holds the result.
+	// Activity is a tool call, with its result in [Line].Detail.
 	Activity
 
-	// Telemetry is the per-turn timing and token summary.
+	// Telemetry is the summary after a turn: tool calls, times and tokens.
 	Telemetry
 )

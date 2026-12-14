@@ -154,29 +154,6 @@ func TestSessionResumedWithoutAResponseShowsZeroTokens(t *testing.T) {
 	assert.Equal(t, 0, c.status().Tokens)
 }
 
-func TestTurnClosesAnUnreturnedToolCall(t *testing.T) {
-	// given
-	backend := &mockedAgentBackend{}
-	c, _ := newTestChat(t, backend)
-	agentFeedback{c}.ToolCalled("hang", nil)
-
-	// when
-	c.Submit("go")
-	c.Wait()
-
-	// then
-	var activity []Line
-	for _, ln := range transcript(c) {
-		if ln.Kind == Activity {
-			activity = append(activity, ln)
-		}
-	}
-	require.Len(t, activity, 1)
-	assert.Equal(t, "hang()", activity[0].Text)
-	assert.Equal(t, "(no result)", activity[0].Detail)
-	assert.Empty(t, c.Progress().Detail)
-}
-
 func TestInterimTextBecomesReplyLine(t *testing.T) {
 	// given
 	backend := &mockedAgentBackend{}

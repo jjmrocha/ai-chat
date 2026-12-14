@@ -8,4 +8,4 @@ func (s skillCommand) Name() string { return s.name }
 
 func (s skillCommand) Help() string { return s.description }
 
-func (skillCommand) Run(command.Context, string) {}
+func (skillCommand) Run(command.Context, string) error { return nil }

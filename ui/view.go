@@ -28,10 +28,7 @@ func (m model) View() tea.View {
 		content = m.liveRegion(p)
 	}
 
-	v := tea.NewView(content)
-	v.AltScreen = false
-	v.MouseMode = tea.MouseModeNone
-	return v
+	return tea.NewView(content)
 }
 
 func (m model) liveRegion(p chat.Progress) string {
@@ -41,23 +38,19 @@ func (m model) liveRegion(p chat.Progress) string {
 	}
 	return lipgloss.JoinVertical(lipgloss.Left,
 		top,
-		m.titleBar,
+		m.titleBar(),
 		m.input.View(),
-		m.styles.headerName.Render(m.hrule),
+		m.styles.headerName.Render(m.rule()),
 		m.styles.footer.Render(m.core.StatusText()),
 	)
 }
 
-func (m *model) rebuildRules() {
-	m.hrule = strings.Repeat("─", m.width)
-	m.printRule = strings.Repeat("─", m.printWidth())
-	m.titleBar = m.renderTitleBar()
-}
+func (m model) rule() string { return strings.Repeat("─", m.width) }
 
-func (m model) renderTitleBar() string {
+func (m model) titleBar() string {
 	name := m.core.Name()
 	if name == "" {
-		return m.styles.headerName.Render(m.hrule)
+		return m.styles.headerName.Render(m.rule())
 	}
 	label := " " + name + " "
 	left := 5
@@ -68,7 +61,7 @@ func (m model) renderTitleBar() string {
 }
 
 func (m model) thinkingLine(p chat.Progress) string {
-	if !m.thinking {
+	if p.Stage == chat.Idle {
 		return ""
 	}
 	spin := m.spinner.View()

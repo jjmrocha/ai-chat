@@ -88,7 +88,7 @@ type progressRecorder struct {
 	texts []string
 }
 
-func (r *progressRecorder) TranscriptChanged() {
+func (r *progressRecorder) Changed() {
 	text := r.core.Progress().Subagent
 	r.mu.Lock()
 	r.texts = append(r.texts, text)

@@ -1,15 +1,14 @@
-.PHONY: help build vet test race bench lint vuln deps tidy
+.PHONY: help build vet test race lint vuln deps tidy
 .DEFAULT_GOAL := help
 
 help:
-	@echo "Usage: make <target> [ROOT=<dir>]"
+	@echo "Usage: make <target>"
 	@echo ""
 	@echo "Targets:"
 	@echo "  build        Build all packages"
 	@echo "  vet          Run go vet"
 	@echo "  test         Run all tests"
 	@echo "  race         Run all tests with the race detector"
-	@echo "  bench        Run benchmarks"
 	@echo "  lint         Run golangci-lint"
 	@echo "  vuln         Run govulncheck"
 	@echo "  deps         Update dependencies"
@@ -28,9 +27,6 @@ test:
 
 race:
 	go test -race ./...
-
-bench:
-	go test -bench=. ./...
 
 lint:
 	golangci-lint run

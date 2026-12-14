@@ -11,8 +11,8 @@ func TestInputHistoryRecall(t *testing.T) {
 	t.Run("recall walks backwards then forwards", func(t *testing.T) {
 		// given
 		m := sized(t, &mockedChatCore{}, 80, 24)
-		m.remember("first")
-		m.remember("second")
+		m.history.add("first")
+		m.history.add("second")
 
 		// when / then
 		require.True(t, m.recallOlder())
@@ -28,7 +28,7 @@ func TestInputHistoryRecall(t *testing.T) {
 	t.Run("recall past the oldest entry is refused", func(t *testing.T) {
 		// given
 		m := sized(t, &mockedChatCore{}, 80, 24)
-		m.remember("only")
+		m.history.add("only")
 		require.True(t, m.recallOlder())
 
 		// when
@@ -42,7 +42,7 @@ func TestInputHistoryRecall(t *testing.T) {
 		// given
 		m := sized(t, &mockedChatCore{}, 80, 24)
 
-		m.remember("   ")
+		m.history.add("   ")
 
 		// when
 		result := m.recallOlder()
@@ -55,8 +55,8 @@ func TestInputHistoryRecall(t *testing.T) {
 		// given
 		m := sized(t, &mockedChatCore{}, 80, 24)
 
-		m.remember("same")
-		m.remember("same")
+		m.history.add("same")
+		m.history.add("same")
 		require.True(t, m.recallOlder())
 
 		// when
@@ -69,7 +69,7 @@ func TestInputHistoryRecall(t *testing.T) {
 	t.Run("returning to the newest restores the draft", func(t *testing.T) {
 		// given
 		m := sized(t, &mockedChatCore{}, 80, 24)
-		m.remember("sent")
+		m.history.add("sent")
 		m.setInput("half typed")
 		require.True(t, m.recallOlder())
 		require.Equal(t, "sent", m.input.Value())

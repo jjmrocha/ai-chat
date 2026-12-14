@@ -21,8 +21,7 @@ type (
 	waitingStopMsg    struct{}
 )
 
-// Waiting is a one-line spinner with a message, shown while an app does slow
-// work outside the chat, such as starting up. Create it with [StartWaiting].
+// Waiting is a spinner with a message. Create it with [StartWaiting].
 type Waiting struct {
 	program *tea.Program
 	out     io.Writer
@@ -32,28 +31,27 @@ type Waiting struct {
 	stopped bool
 }
 
-// StartWaiting shows a spinner followed by text on the terminal and returns at
-// once. The line looks like the chat's thinking line and is cut at the
-// terminal width. Keys pressed while it is shown are discarded, except Ctrl+C:
-// it erases the line and then sends the process an interrupt signal, as Ctrl+C
-// would without it.
+// StartWaiting shows a spinner and text on one line and returns at once. text must
+// be one line without control characters, because it is drawn as given. Text
+// wider than the terminal is cut.
 //
-// Call [Waiting.Stop] before printing anything else or calling [Run]. When ctx
-// is cancelled, the line is erased as if Stop had been called. When standard
-// output is not a terminal, nothing is drawn and the methods do nothing.
+// Call [Waiting.Stop] before you print anything else or call [Run]. Cancelling ctx
+// also stops it. While the line is visible, key presses are discarded. Ctrl+C
+// erases the line and then interrupts the process as usual.
+//
+// When standard output is not a terminal, nothing is drawn and only
+// [Waiting.Println] has an effect.
 func StartWaiting(ctx context.Context, text string) *Waiting {
 	fd := os.Stdout.Fd()
-	width, height, _ := term.GetSize(fd)
-	return startWaiting(ctx, text, os.Stdout, term.IsTerminal(fd), width, interruptProcess,
-		tea.WithWindowSize(width, height),
-	)
-}
-
-func startWaiting(ctx context.Context, text string, out io.Writer, terminal bool, width int, interrupt func(), opts ...tea.ProgramOption) *Waiting {
-	if !terminal {
-		return &Waiting{out: out}
+	if !term.IsTerminal(fd) {
+		return &Waiting{out: os.Stdout}
 	}
 
+	width, _, _ := term.GetSize(fd)
+	return startWaiting(ctx, text, os.Stdout, width, interruptProcess)
+}
+
+func startWaiting(ctx context.Context, text string, out io.Writer, width int, interrupt func(), opts ...tea.ProgramOption) *Waiting {
 	opts = append(opts, tea.WithOutput(out), tea.WithoutSignalHandler())
 	p := tea.NewProgram(newWaitingModel(text, width), opts...)
 	w := &Waiting{program: p, out: out, done: make(chan struct{})}
@@ -82,8 +80,7 @@ func (w *Waiting) stopOn(ctx context.Context) {
 	}
 }
 
-// SetText replaces the message beside the spinner. It does nothing after
-// [Waiting.Stop].
+// SetText replaces the message. It does nothing after [Waiting.Stop].
 func (w *Waiting) SetText(text string) {
 	if w.program == nil {
 		return
@@ -91,10 +88,9 @@ func (w *Waiting) SetText(text string) {
 	w.program.Send(waitingTextMsg(text))
 }
 
-// Println prints text as a line that stays above the spinner, which keeps
-// going below it. Text with newlines prints as several lines, and empty text
-// prints nothing. When nothing is drawn, because standard output is not a
-// terminal or [Waiting.Stop] was called, text is written to standard output.
+// Println prints text above the spinner, where it stays. Empty text prints
+// nothing. After [Waiting.Stop], or when standard output is not a terminal, it
+// writes text to standard output.
 func (w *Waiting) Println(text string) {
 	if text == "" {
 		return
@@ -119,8 +115,8 @@ func (w *Waiting) printAboveSpinner(text string) bool {
 	return true
 }
 
-// Stop erases the line and returns once it is gone, so the next output starts
-// on a clean line. It is safe to call more than once.
+// Stop erases the line and returns when it is gone. You can call it more than
+// once.
 func (w *Waiting) Stop() {
 	if w.program == nil {
 		return
@@ -140,7 +136,6 @@ type waitingModel struct {
 	text    string
 	width   int
 
-	ticks    int
 	queue    []string
 	printing bool
 	stopping bool
@@ -183,20 +178,13 @@ func (m waitingModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case spinner.TickMsg:
 		var tick tea.Cmd
 		m.spinner, tick = m.spinner.Update(msg)
-		m.ticks++
-		next, cmd := m.flush()
-		return next, tea.Batch(tick, cmd)
+		return m, tick
 	}
 	return m, nil
 }
 
-// drawn reports whether the first frame is on screen. The first tick comes
-// from Init at once; the second comes a spinner interval later, after the
-// first frame. A line printed before that frame overwrites earlier output.
-func (m waitingModel) drawn() bool { return m.ticks > 1 }
-
 func (m waitingModel) flush() (tea.Model, tea.Cmd) {
-	if !m.drawn() || m.printing {
+	if m.printing {
 		return m, nil
 	}
 	if len(m.queue) > 0 {

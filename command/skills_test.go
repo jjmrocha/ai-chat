@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestSkillsCommand(t *testing.T) {
@@ -17,13 +18,11 @@ func TestSkillsCommand(t *testing.T) {
 		ctx := &mockedContext{}
 
 		// when
-		Skills(ctrl).Run(ctx, "")
+		err := Skills(ctrl).Run(ctx, "")
 
 		// then
-		if assert.Len(t, ctx.printed, 1) {
-			assert.Equal(t, infoStream, ctx.printed[0].kind)
-			assert.Equal(t, "Skills:\n  brainstorm\n  code-review", ctx.printed[0].text)
-		}
+		require.NoError(t, err)
+		assert.Equal(t, []string{"Skills:\n  brainstorm\n  code-review"}, ctx.printed)
 	})
 
 	t.Run("no skills registered", func(t *testing.T) {
@@ -31,12 +30,10 @@ func TestSkillsCommand(t *testing.T) {
 		ctx := &mockedContext{}
 
 		// when
-		Skills(&mockedSkillCatalog{}).Run(ctx, "")
+		err := Skills(&mockedSkillCatalog{}).Run(ctx, "")
 
 		// then
-		if assert.Len(t, ctx.printed, 1) {
-			assert.Equal(t, infoStream, ctx.printed[0].kind)
-			assert.Equal(t, "No skills registered.", ctx.printed[0].text)
-		}
+		require.NoError(t, err)
+		assert.Equal(t, []string{"No skills registered."}, ctx.printed)
 	})
 }

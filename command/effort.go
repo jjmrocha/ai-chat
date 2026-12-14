@@ -1,6 +1,7 @@
 package command
 
 import (
+	"errors"
 	"slices"
 	"strings"
 
@@ -8,22 +9,18 @@ import (
 	"github.com/jjmrocha/go-algo/fn"
 )
 
-// EffortSwitcher is what /effort drives. *agent.Agent satisfies it.
+// EffortSwitcher is what /effort needs. *agent.Agent implements it.
 type EffortSwitcher interface {
-	// ChangeEffort switches the reasoning effort, returning an error for an
-	// unsupported level.
+	// ChangeEffort switches to e. It returns an error if e is not a known effort.
 	ChangeEffort(e llm.Effort) error
-	// ModelInfo returns the details of the current model. Its capabilities give
-	// the levels; see [llm.Capabilities.Efforts].
+	// ModelInfo returns the current model, with the efforts it accepts.
 	ModelInfo() *llm.ModelInfo
 }
 
 type effortCmd struct{ effort EffortSwitcher }
 
-// Effort returns the /effort command: with no argument it lists the reasoning
-// effort levels the current model accepts, otherwise it switches effort to the
-// named one. A level the model does not accept is rejected without calling
-// effort.
+// Effort returns the /effort command. Without an argument it lists the reasoning
+// efforts the current model accepts; with one it switches to that effort.
 func Effort(effort EffortSwitcher) Command {
 	return effortCmd{effort: effort}
 }
@@ -40,18 +37,22 @@ func (effortCmd) Args() string {
 	return "[level]"
 }
 
-func (c effortCmd) Run(ctx Context, args string) {
+func (c effortCmd) Run(ctx Context, args string) error {
 	levels := c.effort.ModelInfo().Capabilities.Efforts()
 	names := fn.Map(levels, func(e llm.Effort) string { return string(e) })
 
 	if args == "" {
 		ctx.Info(listText("Effort levels", names))
-		return
+		return nil
 	}
+
 	effort := llm.Effort(args)
-	if !slices.Contains(levels, effort) || c.effort.ChangeEffort(effort) != nil {
-		ctx.Error("Effort must be: " + strings.Join(names, ", "))
-		return
+	if !slices.Contains(levels, effort) {
+		return errors.New("effort must be: " + strings.Join(names, ", "))
+	}
+	if err := c.effort.ChangeEffort(effort); err != nil {
+		return err
 	}
 	ctx.Info("Effort: " + args)
+	return nil
 }

@@ -71,7 +71,7 @@ func TestDefaultStatusFormatter(t *testing.T) {
 
 func TestStatusUsesModelInfo(t *testing.T) {
 	// given
-	model := &mockedModelBackend{
+	backend := &mockedAgentBackend{
 		info: llm.ModelInfo{
 			Name:        "m1",
 			Provider:    llm.ProviderOllama,
@@ -79,7 +79,7 @@ func TestStatusUsesModelInfo(t *testing.T) {
 		},
 		effort: llm.EffortLow,
 	}
-	c, _ := newTestChatWithModel(t, &mockedAgentBackend{}, model)
+	c, _ := newTestChat(t, backend)
 	agentFeedback{c}.TokensUsed(250, 0)
 
 	// when
@@ -95,8 +95,8 @@ func TestStatusUsesModelInfo(t *testing.T) {
 
 func TestStatusShowsZeroContextPercentWithoutAContextSize(t *testing.T) {
 	// given
-	model := &mockedModelBackend{info: llm.ModelInfo{Name: "m1"}}
-	c, _ := newTestChatWithModel(t, &mockedAgentBackend{}, model)
+	backend := &mockedAgentBackend{info: llm.ModelInfo{Name: "m1"}}
+	c, _ := newTestChat(t, backend)
 	agentFeedback{c}.TokensUsed(250, 0)
 
 	// when
@@ -109,10 +109,10 @@ func TestStatusShowsZeroContextPercentWithoutAContextSize(t *testing.T) {
 
 func TestStatusShowsTheModelChosenWithTheModelCommand(t *testing.T) {
 	// given
-	model := &mockedModelBackend{
+	backend := &mockedAgentBackend{
 		info: llm.ModelInfo{Name: "m1"},
 	}
-	c, _ := newTestChatWithModel(t, &mockedAgentBackend{}, model, WithModelCommand([]string{"m1", "other"}))
+	c, _ := newTestChat(t, backend, WithModelCommand([]string{"m1", "other"}))
 
 	// when
 	c.Submit("/model other")
@@ -124,10 +124,10 @@ func TestStatusShowsTheModelChosenWithTheModelCommand(t *testing.T) {
 
 func TestStatusShowsAModelChangeMadeByAnyCommand(t *testing.T) {
 	// given
-	model := &mockedModelBackend{
+	backend := &mockedAgentBackend{
 		info: llm.ModelInfo{Name: "m1"},
 	}
-	c, _ := newTestChatWithModel(t, &mockedAgentBackend{}, model, WithCommand(command.Model(model, []string{"m1", "other"})))
+	c, _ := newTestChat(t, backend, WithCommand(command.Model(backend, []string{"m1", "other"})))
 
 	// when
 	c.Submit("/model other")
@@ -139,11 +139,11 @@ func TestStatusShowsAModelChangeMadeByAnyCommand(t *testing.T) {
 
 func TestStatusShowsTheEffortChosenWithTheEffortCommand(t *testing.T) {
 	// given
-	model := &mockedModelBackend{
+	backend := &mockedAgentBackend{
 		info:   llm.ModelInfo{Capabilities: llm.Capabilities{Reasoning: true}},
 		effort: llm.EffortOff,
 	}
-	c, _ := newTestChatWithModel(t, &mockedAgentBackend{}, model, WithEffortCommand())
+	c, _ := newTestChat(t, backend, WithEffortCommand())
 
 	// when
 	c.Submit("/effort low")
@@ -155,16 +155,16 @@ func TestStatusShowsTheEffortChosenWithTheEffortCommand(t *testing.T) {
 
 func TestStatusTextDoesNotWaitForAModelChange(t *testing.T) {
 	// given
-	model := &mockedModelBackend{
+	backend := &mockedAgentBackend{
 		info:     llm.ModelInfo{Name: "m1"},
 		changing: make(chan struct{}),
 		release:  make(chan struct{}),
 	}
-	c, _ := newTestChatWithModel(t, &mockedAgentBackend{}, model, WithModelCommand([]string{"m1", "other"}))
+	c, _ := newTestChat(t, backend, WithModelCommand([]string{"m1", "other"}))
 	c.Submit("/model other")
-	<-model.changing
+	<-backend.changing
 	defer c.Wait()
-	defer close(model.release)
+	defer close(backend.release)
 
 	// when
 	result := make(chan string, 1)
@@ -181,8 +181,8 @@ func TestStatusTextDoesNotWaitForAModelChange(t *testing.T) {
 
 func TestStatusStripsControlSequencesFromTheModelName(t *testing.T) {
 	// given
-	model := &mockedModelBackend{info: llm.ModelInfo{Name: "m\x1b]0;pwned\x07one"}}
-	c, _ := newTestChatWithModel(t, &mockedAgentBackend{}, model)
+	backend := &mockedAgentBackend{info: llm.ModelInfo{Name: "m\x1b]0;pwned\x07one"}}
+	c, _ := newTestChat(t, backend)
 
 	// when
 	result := c.status()

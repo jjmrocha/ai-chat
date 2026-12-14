@@ -2,24 +2,23 @@ package command
 
 import (
 	"context"
-	"strings"
+	"errors"
 	"time"
-	"unicode"
 
+	"github.com/jjmrocha/ai-chat/internal/text"
 	"github.com/jjmrocha/ai-toolkit/mcp"
 	"github.com/jjmrocha/go-algo/fn"
 )
 
-// MCPController is the MCP server manager /mcp drives. Pass one to [MCP], or
-// to chat.WithMCP, which wires it for you.
+// MCPController is what /mcp needs. *mcp.Manager implements it.
 type MCPController interface {
-	// Status lists every registered server and whether it is running.
+	// Status returns every registered server and whether it is running.
 	Status() []mcp.Status
 
-	// Start launches the named server.
+	// Start starts the named server.
 	Start(ctx context.Context, name string) error
 
-	// Stop shuts the named server down.
+	// Stop stops the named server.
 	Stop(name string) error
 }
 
@@ -27,9 +26,9 @@ const mcpStartTimeout = 2 * time.Minute
 
 type mcpCmd struct{ mgr MCPController }
 
-// MCP returns the /mcp command, which lists the servers mgr knows about and
-// starts or stops them by name. With exactly one server registered, the name
-// may be omitted.
+// MCP returns the /mcp command, which lists the servers of mgr, or starts or stops
+// one of them. The name is optional when there is only one server. Starting a
+// server fails if it takes more than two minutes.
 func MCP(mgr MCPController) Command {
 	return mcpCmd{mgr: mgr}
 }
@@ -46,25 +45,18 @@ func (mcpCmd) Args() string {
 	return "[on|off] [name]"
 }
 
-func (c mcpCmd) Run(ctx Context, args string) {
-	action, name := splitAction(args)
+func (c mcpCmd) Run(ctx Context, args string) error {
+	action, name := text.CutWord(args)
 
 	switch action {
 	case "":
 		c.list(ctx)
+		return nil
 	case "on", "off":
-		c.toggle(ctx, action, name)
+		return c.toggle(ctx, action, name)
 	default:
-		ctx.Error("Usage: /mcp [on|off] [name]")
+		return errors.New("usage: /mcp " + c.Args())
 	}
-}
-
-func splitAction(args string) (action, name string) {
-	i := strings.IndexFunc(args, unicode.IsSpace)
-	if i < 0 {
-		return args, ""
-	}
-	return args[:i], strings.TrimSpace(args[i:])
 }
 
 func (c mcpCmd) list(ctx Context) {
@@ -78,19 +70,18 @@ func (c mcpCmd) list(ctx Context) {
 	printList(ctx, "MCP servers", "No MCP servers registered.", items)
 }
 
-func (c mcpCmd) toggle(ctx Context, action, name string) {
+func (c mcpCmd) toggle(ctx Context, action, name string) error {
 	target, ok := c.resolveName(name)
 	if !ok {
-		ctx.Error("Specify an MCP name: /mcp " + action + " <name>")
-		return
+		return errors.New("specify an MCP name: /mcp " + action + " <name>")
 	}
 
 	verb, err := c.switchServer(ctx.Context(), action == "on", target)
 	if err != nil {
-		printErr(ctx, err)
-		return
+		return err
 	}
 	ctx.Info("MCP " + target + " " + verb + ".")
+	return nil
 }
 
 func (c mcpCmd) switchServer(ctx context.Context, on bool, name string) (verb string, err error) {

@@ -4,21 +4,18 @@ import (
 	"context"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/jjmrocha/ai-chat/command"
+	"github.com/jjmrocha/ai-chat/internal/text"
 )
 
-// Submit queues text as the next input and returns immediately; the work runs
-// on its own goroutine.
+// Submit queues text and returns at once. Turns and commands run one at a time,
+// in the order they were submitted.
 //
-// Text is trimmed, and empty input is ignored, as is anything submitted after
-// [Chat.Close]. Input whose first word is a registered command, such as
-// "/model gpt", runs that command; anything else is an agent turn. Input that
-// starts with "/" but names no registered command, such as a file path, and
-// input for a command registered with [WithSkillCommand] are sent to the agent
-// exactly as typed. Commands and turns share one queue and run strictly in
-// submission order, so a command never overlaps a turn or another command.
+// Submit trims text. It ignores empty text, and all text after [Chat.Close]. If
+// the first word is a registered command, such as "/model gpt", that command
+// runs. Everything else goes to the agent as typed, including an unknown command,
+// a file path and a command added by [WithSkillCommand].
 func (c *Chat) Submit(text string) {
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -31,9 +28,6 @@ func (c *Chat) Submit(text string) {
 		return
 	}
 	ctx, started := c.inbox.push(text)
-	if started {
-		c.work.Add(1)
-	}
 	c.mu.Unlock()
 
 	c.notify()
@@ -42,26 +36,25 @@ func (c *Chat) Submit(text string) {
 	}
 }
 
-// Busy reports whether a turn or command is currently running.
-func (c *Chat) Busy() bool { return c.inbox.running() }
+// Busy reports whether a turn or command is running.
+func (c *Chat) Busy() bool {
+	busy, _, _ := c.inbox.state()
+	return busy
+}
 
-// Wait blocks until every turn and command submitted so far has finished. It
-// returns at once when the core is idle. After [Chat.Cancel] or [Chat.Close] it
-// returns once the cancelled work has stopped.
+// Wait blocks until all submitted input has finished. It returns at once when
+// nothing is running.
 func (c *Chat) Wait() { <-c.inbox.drained() }
 
-// Cancel stops the running turn or command and discards all queued input. A
-// turn ends with a "Cancelled." line unless its reply had already arrived; a
-// command stops once it notices its context was cancelled. Cancel
-// does nothing when idle.
+// Cancel stops the running turn or command and discards all queued input. The
+// transcript then shows "Cancelled.", unless the work finished first. A command
+// stops only if it watches [command.Context].Context.
 func (c *Chat) Cancel() {
-	c.inbox.drop()
+	c.inbox.cancelAll()
 	c.notify()
 }
 
 func (c *Chat) process(ctx context.Context, text string) {
-	defer c.work.Done()
-
 	c.runItem(ctx, text)
 	for {
 		queued, queuedCtx, ok := c.inbox.next()
@@ -73,9 +66,6 @@ func (c *Chat) process(ctx context.Context, text string) {
 }
 
 func (c *Chat) runItem(ctx context.Context, text string) {
-	c.agentMu.Lock()
-	defer c.agentMu.Unlock()
-
 	c.setStageStart(c.now())
 	defer c.setStageStart(time.Time{})
 
@@ -86,34 +76,28 @@ func (c *Chat) runItem(ctx context.Context, text string) {
 	c.turn(ctx, text)
 }
 
-func (c *Chat) commandFor(text string) (cmd command.Command, args string, ok bool) {
-	word, isCommand := strings.CutPrefix(text, "/")
+func (c *Chat) commandFor(input string) (cmd command.Command, args string, ok bool) {
+	word, isCommand := strings.CutPrefix(input, "/")
 	if !isCommand {
 		return nil, "", false
 	}
 
-	name, args := splitCommand(word)
+	name, args := text.CutWord(word)
 	cmd, found := c.commands.Get(name)
 	if _, isSkill := cmd.(skillCommand); !found || isSkill {
 		return nil, "", false
 	}
-	return cmd, strings.TrimSpace(args), true
+	return cmd, args, true
 }
 
 func (c *Chat) runCommand(ctx context.Context, cmd command.Command, input, args string) {
 	c.setPendingCommand(input)
 	defer c.setPendingCommand("")
 
-	cmd.Run(commandContext{c: c, ctx: ctx}, args)
-	c.refreshModel()
-}
-
-func splitCommand(s string) (name, args string) {
-	i := strings.IndexFunc(s, unicode.IsSpace)
-	if i < 0 {
-		return s, ""
+	if err := cmd.Run(commandContext{c: c, ctx: ctx}, args); err != nil {
+		c.reportFailure(ctx, err)
 	}
-	return s[:i], s[i:]
+	c.refreshModel()
 }
 
 func (c *Chat) setPendingCommand(input string) {

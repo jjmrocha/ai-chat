@@ -26,7 +26,7 @@ func TestHelpAndExitAreRegisteredByDefault(t *testing.T) {
 	// given
 
 	// when
-	result := commandNames(newChat("test", &mockedModelBackend{}))
+	result := commandNames(newChat("test", &mockedAgentBackend{}))
 
 	// then
 	assert.Equal(t, []string{"exit", "help"}, result)
@@ -34,7 +34,7 @@ func TestHelpAndExitAreRegisteredByDefault(t *testing.T) {
 
 func TestWithDefaultCommands(t *testing.T) {
 	// given
-	c := newChat("test", &mockedModelBackend{}, WithDefaultCommands())
+	c := newChat("test", &mockedAgentBackend{}, WithDefaultCommands())
 
 	// when
 	result := commandNames(c)
@@ -47,8 +47,8 @@ func TestWithDefaultCommands(t *testing.T) {
 func TestWithModelCommand(t *testing.T) {
 	t.Run("offers the agent's model first when the list does not have it", func(t *testing.T) {
 		// given
-		model := &mockedModelBackend{info: llm.ModelInfo{Name: "m1"}}
-		c, _ := newTestChatWithModel(t, &mockedAgentBackend{}, model, WithModelCommand([]string{"other"}))
+		backend := &mockedAgentBackend{info: llm.ModelInfo{Name: "m1"}}
+		c, _ := newTestChat(t, backend, WithModelCommand([]string{"other"}))
 
 		// when
 		c.Submit("/model")
@@ -62,8 +62,8 @@ func TestWithModelCommand(t *testing.T) {
 
 	t.Run("keeps the list as given when it has the agent's model", func(t *testing.T) {
 		// given
-		model := &mockedModelBackend{info: llm.ModelInfo{Name: "m1"}}
-		c, _ := newTestChatWithModel(t, &mockedAgentBackend{}, model, WithModelCommand([]string{"other", "m1"}))
+		backend := &mockedAgentBackend{info: llm.ModelInfo{Name: "m1"}}
+		c, _ := newTestChat(t, backend, WithModelCommand([]string{"other", "m1"}))
 
 		// when
 		c.Submit("/model")
@@ -82,7 +82,7 @@ func (s stubSkills) Skills() []string { return s.names }
 
 func TestWithSkills(t *testing.T) {
 	// given
-	c := newChat("test", &mockedModelBackend{}, WithSkills(stubSkills{names: []string{"brainstorm"}}))
+	c := newChat("test", &mockedAgentBackend{}, WithSkills(stubSkills{names: []string{"brainstorm"}}))
 
 	// when
 	result := commandNames(c)
@@ -93,7 +93,7 @@ func TestWithSkills(t *testing.T) {
 
 func TestSkillCommandHelpIsItsDescription(t *testing.T) {
 	// given
-	c := newChat("test", &mockedModelBackend{}, WithSkillCommand("brainstorm", "Explore an idea"))
+	c := newChat("test", &mockedAgentBackend{}, WithSkillCommand("brainstorm", "Explore an idea"))
 
 	// when
 	var result string
@@ -128,7 +128,7 @@ func TestWithCommandOverridesADefault(t *testing.T) {
 	replacement := stubNamedCommand{name: "help"}
 
 	// when
-	c := newChat("test", &mockedModelBackend{}, WithCommand(replacement))
+	c := newChat("test", &mockedAgentBackend{}, WithCommand(replacement))
 
 	// then
 	for _, cmd := range c.Commands() {
@@ -142,9 +142,9 @@ func TestWithCommandOverridesADefault(t *testing.T) {
 
 type stubNamedCommand struct{ name string }
 
-func (s stubNamedCommand) Name() string                { return s.name }
-func (s stubNamedCommand) Help() string                { return "stub" }
-func (s stubNamedCommand) Run(command.Context, string) {}
+func (s stubNamedCommand) Name() string                      { return s.name }
+func (s stubNamedCommand) Help() string                      { return "stub" }
+func (s stubNamedCommand) Run(command.Context, string) error { return nil }
 
 func TestWithTelemetryFormatter(t *testing.T) {
 	tests := []struct {
@@ -221,8 +221,8 @@ func TestWithStatusFormatter(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
-			model := &mockedModelBackend{info: llm.ModelInfo{Name: "m1"}}
-			c, _ := newTestChatWithModel(t, &mockedAgentBackend{}, model, WithStatusFormatter(tc.formatter))
+			backend := &mockedAgentBackend{info: llm.ModelInfo{Name: "m1"}}
+			c, _ := newTestChat(t, backend, WithStatusFormatter(tc.formatter))
 
 			// when
 			result := c.StatusText()
@@ -235,7 +235,7 @@ func TestWithStatusFormatter(t *testing.T) {
 
 func TestWithMCP(t *testing.T) {
 	// given
-	c := newChat("test", &mockedModelBackend{}, WithMCP(stubMCP{}))
+	c := newChat("test", &mockedAgentBackend{}, WithMCP(stubMCP{}))
 
 	// when
 	result := commandNames(c)

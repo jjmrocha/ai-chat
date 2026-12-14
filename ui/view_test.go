@@ -201,7 +201,7 @@ func TestLiveRegionReservesThreeRowsWithThinkingInTheMiddle(t *testing.T) {
 	assert.Equal(t, "", result[0])
 	assert.Contains(t, result[1], "Thinking")
 	assert.Equal(t, "", result[2])
-	assert.Equal(t, ansi.Strip(m.titleBar), result[3])
+	assert.Equal(t, ansi.Strip(m.titleBar()), result[3])
 }
 
 func TestLiveRegionKeepsThreeBlankRowsWhenIdle(t *testing.T) {
@@ -212,7 +212,7 @@ func TestLiveRegionKeepsThreeBlankRowsWhenIdle(t *testing.T) {
 	result := liveLines(m)
 
 	// then
-	expected := []string{"", "", "", ansi.Strip(m.titleBar)}
+	expected := []string{"", "", "", ansi.Strip(m.titleBar())}
 	assert.Equal(t, expected, result[:4])
 }
 
@@ -228,7 +228,7 @@ func TestLiveRegionShowsCompletionAboveTheTitleBar(t *testing.T) {
 		"",
 		"› /clear    clear help",
 		"  /compact  compact help",
-		ansi.Strip(m.titleBar),
+		ansi.Strip(m.titleBar()),
 	}
 	assert.Equal(t, expected, result[:4])
 }
@@ -316,7 +316,7 @@ func TestLiveRegionShowsTheSubagentUnderTheToolCall(t *testing.T) {
 	// then
 	toolColumn := lipgloss.Width(result[1][:strings.Index(result[1], "subagent(")])
 	assert.Equal(t, strings.Repeat(" ", toolColumn)+"3 tools · 12.30K tokens", result[2])
-	assert.Equal(t, ansi.Strip(m.titleBar), result[3])
+	assert.Equal(t, ansi.Strip(m.titleBar()), result[3])
 }
 
 func TestSubagentLineIsTruncatedToTheTerminalWidth(t *testing.T) {

@@ -2,8 +2,8 @@ package command
 
 type clearCmd struct{}
 
-// Clear returns the /clear command, which resets the conversation. The
-// transcript already shown stays in the terminal's scrollback.
+// Clear returns the /clear command, which starts a new conversation. Lines that
+// the terminal already shows stay there.
 func Clear() Command {
 	return clearCmd{}
 }
@@ -16,11 +16,11 @@ func (clearCmd) Help() string {
 	return "Reset conversation"
 }
 
-func (clearCmd) Run(ctx Context, _ string) {
+func (clearCmd) Run(ctx Context, _ string) error {
 	if err := ctx.Clear(); err != nil {
-		printErr(ctx, err)
-		return
+		return err
 	}
 
 	ctx.Info("Context cleared.")
+	return nil
 }

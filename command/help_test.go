@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestUsageOfArgumentedCommandWithEmptySpecIsBare(t *testing.T) {
@@ -19,27 +20,11 @@ func TestUsageOfArgumentedCommandWithEmptySpecIsBare(t *testing.T) {
 }
 
 func TestHelpText(t *testing.T) {
-	t.Run("entries are sorted by usage", func(t *testing.T) {
-		// given
-		cmds := []Command{
-			stubCommand{name: "model", help: "m"},
-			stubCommand{name: "clear", help: "c"},
-			stubCommand{name: "exit", help: "e"},
-		}
-
-		// when
-		result := helpText(cmds)
-
-		// then
-		expected := "Commands:\n  /clear c\n  /exit  e\n  /model m"
-		assert.Equal(t, expected, result)
-	})
-
 	t.Run("usage column is padded to the widest entry", func(t *testing.T) {
 		// given
 		cmds := []Command{
-			argumentedStub{stubCommand{name: "mcp", help: "toggle"}, "[on|off] [name]"},
 			stubCommand{name: "help", help: "show"},
+			argumentedStub{stubCommand{name: "mcp", help: "toggle"}, "[on|off] [name]"},
 		}
 
 		// when
@@ -83,13 +68,10 @@ func TestHelpCommand(t *testing.T) {
 		ctx := &mockedContext{}
 
 		// when
-		Help(reg).Run(ctx, "")
+		err := Help(reg).Run(ctx, "")
 
 		// then
-		if assert.Len(t, ctx.printed, 1) {
-			assert.Equal(t, infoStream, ctx.printed[0].kind)
-			assert.Equal(t, "Commands:\n  /clear Reset conversation", ctx.printed[0].text)
-		}
+		require.NoError(t, err)
+		assert.Equal(t, []string{"Commands:\n  /clear Reset conversation"}, ctx.printed)
 	})
-
 }

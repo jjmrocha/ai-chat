@@ -4,24 +4,13 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
-	"github.com/jjmrocha/ai-chat/command"
 	"github.com/jjmrocha/ai-toolkit/agent"
+	"github.com/jjmrocha/ai-toolkit/llm"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
-
-type blockingCmd struct{ started chan bool }
-
-func (blockingCmd) Name() string { return "block" }
-
-func (blockingCmd) Help() string { return "Block until cancelled" }
-
-func (b blockingCmd) Run(ctx command.Context, _ string) {
-	b.started <- true
-	<-ctx.Context().Done()
-	ctx.Error("Error: " + ctx.Context().Err().Error())
-}
 
 func TestCancelRightAfterSubmitStopsTheTurn(t *testing.T) {
 	// given
@@ -48,19 +37,48 @@ func TestCancelRightAfterSubmitStopsTheTurn(t *testing.T) {
 
 func TestCancelStopsTheRunningCommand(t *testing.T) {
 	// given
-	started := make(chan bool, 1)
-	c, _ := newTestChat(t, &mockedAgentBackend{}, WithCommand(blockingCmd{started: started}))
-	c.Submit("/block")
-	<-started
+	hold := newBlockingCommand()
+	c, _ := newTestChat(t, &mockedAgentBackend{}, WithCommand(hold))
+	c.Submit("/hold")
+	<-hold.started
 
 	// when
 	c.Cancel()
 
 	// then
 	c.Wait()
-	lines := transcript(c)
-	require.NotEmpty(t, lines)
-	assert.Equal(t, Error, lines[len(lines)-1].Kind)
+	assert.Equal(t, []Line{{Kind: Info, Text: "Cancelled."}}, transcript(c))
+}
+
+func TestCancelledModelChangeReportsCancelledAndKeepsTheModel(t *testing.T) {
+	// given
+	backend := &mockedAgentBackend{
+		info:     llm.ModelInfo{Name: "m1"},
+		changing: make(chan struct{}),
+	}
+	c, _ := newTestChat(t, backend, WithModelCommand([]string{"m1", "other"}))
+	c.Submit("/model other")
+	<-backend.changing
+
+	// when
+	c.Cancel()
+
+	// then
+	c.Wait()
+	assert.Equal(t, []Line{{Kind: Info, Text: "Cancelled."}}, transcript(c))
+	assert.Equal(t, "m1", c.status().Model)
+}
+
+func TestFailedCommandIsReportedAsAnError(t *testing.T) {
+	// given
+	c, _ := newTestChat(t, &mockedAgentBackend{}, WithEffortCommand())
+
+	// when
+	c.Submit("/effort max")
+
+	// then
+	c.Wait()
+	assert.Equal(t, []Line{{Kind: Error, Text: "Error: effort must be: off"}}, transcript(c))
 }
 
 func TestCancelledCompactReportsCancelledInsteadOfFailure(t *testing.T) {
@@ -162,6 +180,33 @@ func TestCloseTwiceIsSafe(t *testing.T) {
 
 	// when / then
 	assert.NotPanics(t, c.Close)
+}
+
+func TestConcurrentCloseAlsoWaitsForTheWork(t *testing.T) {
+	// given
+	backend, started, release := blockedBackend()
+	c, _ := newTestChat(t, backend)
+	c.Submit("hello")
+	<-started
+	go c.Close()
+	require.Eventually(t, func() bool { return c.Progress().Stage == Cancelling }, time.Second, time.Millisecond)
+	returned := make(chan struct{})
+
+	// when
+	go func() {
+		c.Close()
+		close(returned)
+	}()
+
+	// then
+	select {
+	case <-returned:
+		t.Fatal("the second Close returned while the turn was running")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(release)
+	<-returned
+	assert.False(t, c.Busy())
 }
 
 func TestWaitReturnsOnceQueuedWorkHasFinished(t *testing.T) {

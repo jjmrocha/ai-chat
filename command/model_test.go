@@ -7,6 +7,7 @@ import (
 
 	"github.com/jjmrocha/ai-toolkit/llm"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestModelCommand(t *testing.T) {
@@ -15,13 +16,11 @@ func TestModelCommand(t *testing.T) {
 		ctx := &mockedContext{}
 
 		// when
-		Model(&mockedModelSwitcher{}, []string{"gpt-4", "claude-3"}).Run(ctx, "")
+		err := Model(&mockedModelSwitcher{}, []string{"gpt-4", "claude-3"}).Run(ctx, "")
 
 		// then
-		if assert.Len(t, ctx.printed, 1) {
-			assert.Equal(t, infoStream, ctx.printed[0].kind)
-			assert.Equal(t, "Models:\n  gpt-4\n  claude-3", ctx.printed[0].text)
-		}
+		require.NoError(t, err)
+		assert.Equal(t, []string{"Models:\n  gpt-4\n  claude-3"}, ctx.printed)
 	})
 
 	t.Run("empty args with no models available", func(t *testing.T) {
@@ -29,13 +28,11 @@ func TestModelCommand(t *testing.T) {
 		ctx := &mockedContext{}
 
 		// when
-		Model(&mockedModelSwitcher{}, nil).Run(ctx, "")
+		err := Model(&mockedModelSwitcher{}, nil).Run(ctx, "")
 
 		// then
-		if assert.Len(t, ctx.printed, 1) {
-			assert.Equal(t, infoStream, ctx.printed[0].kind)
-			assert.Equal(t, "No models available.", ctx.printed[0].text)
-		}
+		require.NoError(t, err)
+		assert.Equal(t, []string{"No models available."}, ctx.printed)
 	})
 
 	t.Run("valid model switches and prints", func(t *testing.T) {
@@ -50,13 +47,12 @@ func TestModelCommand(t *testing.T) {
 		ctx := &mockedContext{}
 
 		// when
-		Model(models, []string{"gpt-4"}).Run(ctx, "gpt-4")
+		err := Model(models, []string{"gpt-4"}).Run(ctx, "gpt-4")
 
 		// then
 		assert.Equal(t, "gpt-4", changed)
-		if assert.Len(t, ctx.printed, 1) {
-			assert.Equal(t, "Switched to: gpt-4", ctx.printed[0].text)
-		}
+		require.NoError(t, err)
+		assert.Equal(t, []string{"Switched to: gpt-4"}, ctx.printed)
 	})
 
 	t.Run("switch uses the command context", func(t *testing.T) {
@@ -73,12 +69,12 @@ func TestModelCommand(t *testing.T) {
 		ctx := &mockedContext{ctx: cmdCtx}
 
 		// when
-		Model(models, []string{"gpt-4"}).Run(ctx, "gpt-4")
+		err := Model(models, []string{"gpt-4"}).Run(ctx, "gpt-4")
 
 		// then
-		if assert.NotNil(t, used) {
-			assert.Equal(t, "command", used.Value(key{}))
-		}
+		require.NoError(t, err)
+		require.NotNil(t, used)
+		assert.Equal(t, "command", used.Value(key{}))
 	})
 
 	t.Run("a model outside the list prints model not found without switching", func(t *testing.T) {
@@ -93,14 +89,12 @@ func TestModelCommand(t *testing.T) {
 		ctx := &mockedContext{}
 
 		// when
-		Model(models, []string{"gpt-4"}).Run(ctx, "claude-3")
+		err := Model(models, []string{"gpt-4"}).Run(ctx, "claude-3")
 
 		// then
 		assert.Empty(t, changed)
-		if assert.Len(t, ctx.printed, 1) {
-			assert.Equal(t, errorStream, ctx.printed[0].kind)
-			assert.Equal(t, "Error: model not found", ctx.printed[0].text)
-		}
+		assert.ErrorIs(t, err, llm.ErrModelNotFound)
+		assert.Empty(t, ctx.printed)
 	})
 
 	t.Run("later changes to the caller's list do not change the command", func(t *testing.T) {
@@ -111,12 +105,11 @@ func TestModelCommand(t *testing.T) {
 		ctx := &mockedContext{}
 
 		// when
-		cmd.Run(ctx, "")
+		err := cmd.Run(ctx, "")
 
 		// then
-		if assert.Len(t, ctx.printed, 1) {
-			assert.Equal(t, "Models:\n  gpt-4", ctx.printed[0].text)
-		}
+		require.NoError(t, err)
+		assert.Equal(t, []string{"Models:\n  gpt-4"}, ctx.printed)
 	})
 
 	t.Run("model error prints error", func(t *testing.T) {
@@ -129,12 +122,10 @@ func TestModelCommand(t *testing.T) {
 		ctx := &mockedContext{}
 
 		// when
-		Model(models, []string{"invalid"}).Run(ctx, "invalid")
+		err := Model(models, []string{"invalid"}).Run(ctx, "invalid")
 
 		// then
-		if assert.Len(t, ctx.printed, 1) {
-			assert.Equal(t, errorStream, ctx.printed[0].kind)
-			assert.Equal(t, "Error: unknown model", ctx.printed[0].text)
-		}
+		assert.EqualError(t, err, "unknown model")
+		assert.Empty(t, ctx.printed)
 	})
 }

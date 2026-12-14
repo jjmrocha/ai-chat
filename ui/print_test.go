@@ -25,53 +25,6 @@ func TestEmitIsSuppressedWhilePrinting(t *testing.T) {
 	assert.Nil(t, cmd)
 }
 
-func TestChunkBlock(t *testing.T) {
-	tests := []struct {
-		name     string
-		block    string
-		limit    int
-		expected []string
-	}{
-		{
-			name:     "zero limit returns the block whole",
-			block:    "a\nb\nc",
-			limit:    0,
-			expected: []string{"a\nb\nc"},
-		},
-		{
-			name:     "block exactly at the limit is untouched",
-			block:    "a\nb",
-			limit:    2,
-			expected: []string{"a\nb"},
-		},
-		{
-			name:     "block over the limit is split",
-			block:    "a\nb\nc",
-			limit:    2,
-			expected: []string{"a\nb", "c"},
-		},
-		{
-			name:     "split is exact when evenly divisible",
-			block:    "a\nb\nc\nd",
-			limit:    2,
-			expected: []string{"a\nb", "c\nd"},
-		},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			// given
-			block, limit := tc.block, tc.limit
-
-			// when
-			result := chunkBlock(block, limit)
-
-			// then
-			assert.Equal(t, tc.expected, result)
-		})
-	}
-}
-
 func everyKind() []chat.Line {
 	return []chat.Line{
 		{Kind: chat.User, Text: strings.Repeat("typed ", 40)},
@@ -96,7 +49,7 @@ func widestLine(t *testing.T, block string) int {
 	return widest
 }
 
-func TestPendingKeepsEveryBlockWithinThePrintedWidth(t *testing.T) {
+func TestPendingKeepsEveryBlockWithinTheTerminalWidth(t *testing.T) {
 	for _, width := range []int{20, 40, 80, 120} {
 		// given
 		all := everyKind()
@@ -111,8 +64,8 @@ func TestPendingKeepsEveryBlockWithinThePrintedWidth(t *testing.T) {
 		// then
 		require.Len(t, blocks, len(all))
 		for i, block := range blocks {
-			assert.LessOrEqual(t, widestLine(t, block), m.printWidth(),
-				"width %d, block %d (%v) exceeds the printed width", width, i, all[i].Kind)
+			assert.LessOrEqual(t, widestLine(t, block), m.width,
+				"width %d, block %d (%v) exceeds the terminal width", width, i, all[i].Kind)
 		}
 	}
 }
@@ -156,80 +109,21 @@ func TestPendingKeepsTheTurnSeparatorOnTheTelemetryBlock(t *testing.T) {
 	require.Len(t, blocks, 1)
 	lines := strings.Split(blocks[0], "\n")
 	require.Len(t, lines, 3, "the rule must fit one line, with no orphan wrapped onto the next")
-	assert.Equal(t, m.printWidth(), lipgloss.Width(lines[1]))
+	assert.Equal(t, m.width, lipgloss.Width(lines[1]))
 	assert.Contains(t, lines[1], "─")
 	assert.Contains(t, lines[2], "7 tool calls · 12.3s")
 }
 
-func TestPendingIsUnwrappedBeforeTheFirstResize(t *testing.T) {
+func TestLinesAreHeldUntilTheTerminalSizeIsKnown(t *testing.T) {
 	// given
-	all := []chat.Line{{Kind: chat.Info, Text: strings.Repeat("noted ", 40)}}
-	core := &mockedChatCore{
-		nextFunc: linesFrom(all),
-	}
-	m := newModel(core)
+	core := &mockedChatCore{nextFunc: linesFrom([]chat.Line{{Kind: chat.Info, Text: "one"}})}
+	var m tea.Model = newModel(core)
 
 	// when
-	blocks, _ := m.pending()
+	m, before := m.Update(refreshMsg{})
+	_, after := m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 
 	// then
-	require.Len(t, blocks, 1)
-	assert.Contains(t, blocks[0], strings.Repeat("noted ", 40))
-}
-
-func firstCallLines(all []chat.Line) func(chat.Cursor) ([]chat.Line, chat.Cursor) {
-	served := false
-	return func(cur chat.Cursor) ([]chat.Line, chat.Cursor) {
-		if served {
-			return nil, cur
-		}
-		served = true
-		return all, cur
-	}
-}
-
-func TestPrintBacklogWritesTheTranscriptInOrder(t *testing.T) {
-	// given
-	core := &mockedChatCore{nextFunc: firstCallLines([]chat.Line{
-		{Kind: chat.User, Text: "first"},
-		{Kind: chat.Info, Text: "second"},
-	})}
-	var out strings.Builder
-
-	// when
-	newModel(core).printBacklog(&out, 80, 24)
-
-	// then
-	printed := out.String()
-	first := strings.Index(printed, "first")
-	second := strings.Index(printed, "second")
-	require.GreaterOrEqual(t, first, 0)
-	assert.Greater(t, second, first)
-}
-
-func TestPrintBacklogLeavesNothingForEmit(t *testing.T) {
-	// given
-	core := &mockedChatCore{nextFunc: firstCallLines([]chat.Line{{Kind: chat.Info, Text: "one"}})}
-	var out strings.Builder
-	m := newModel(core).printBacklog(&out, 80, 24)
-
-	// when
-	_, cmd := m.emit()
-
-	// then
-	assert.Nil(t, cmd)
-}
-
-func TestPrintBacklogWithoutATerminalSizeLeavesTheLinesForEmit(t *testing.T) {
-	// given
-	core := &mockedChatCore{nextFunc: firstCallLines([]chat.Line{{Kind: chat.Info, Text: "one"}})}
-	var out strings.Builder
-	m := newModel(core).printBacklog(&out, 0, 0)
-
-	// when
-	_, cmd := m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
-
-	// then
-	assert.Empty(t, out.String())
-	assert.NotNil(t, cmd, "the backlog was not left for emit to print")
+	assert.Nil(t, before)
+	assert.NotNil(t, after)
 }

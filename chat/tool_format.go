@@ -2,7 +2,6 @@ package chat
 
 import (
 	"encoding/json"
-	"fmt"
 	"maps"
 	"slices"
 	"strconv"
@@ -16,8 +15,6 @@ import (
 const (
 	maxToolArgLen    = 200
 	maxToolResultLen = 400
-
-	noToolResult = "(no result)"
 )
 
 func formatToolCall(name string, args map[string]any) string {
@@ -31,33 +28,29 @@ func formatToolCall(name string, args map[string]any) string {
 }
 
 func formatToolArg(name string, value any) string {
-	return name + "=" + formatValue(value, maxToolArgLen)
+	return name + "=" + formatValue(value)
 }
 
-func formatValue(value any, budget int) string {
+func formatValue(value any) string {
 	switch v := value.(type) {
-	case nil:
-		return "null"
 	case string:
-		if len(v) > budget {
+		if len(v) > maxToolArgLen {
 			return formatBytes(len(v))
 		}
 
 		return strconv.Quote(v)
-	case bool, float64, int:
-		return fmt.Sprint(v)
 	case map[string]any:
-		return encodeOrShape(v, budget, "{"+plural(len(v), "key")+"}")
+		return encodeOrShape(v, "{"+plural(len(v), "key")+"}")
 	case []any:
-		return encodeOrShape(v, budget, "["+strconv.Itoa(len(v))+"]")
+		return encodeOrShape(v, "["+strconv.Itoa(len(v))+"]")
 	default:
-		return encodeOrShape(v, budget, "<?>")
+		return encodeOrShape(v, "<?>")
 	}
 }
 
-func encodeOrShape(value any, budget int, shape string) string {
+func encodeOrShape(value any, shape string) string {
 	encoded, err := json.Marshal(value)
-	if err != nil || len(encoded) > budget {
+	if err != nil || len(encoded) > maxToolArgLen {
 		return shape
 	}
 

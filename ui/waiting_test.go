@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
@@ -54,7 +53,7 @@ func startTestWaiting(t *testing.T, ctx context.Context, out io.Writer, interrup
 	t.Helper()
 	in, keys := io.Pipe()
 	t.Cleanup(func() { _ = keys.Close() })
-	w := startWaiting(ctx, "Starting serena…", out, true, 80, interrupt,
+	w := startWaiting(ctx, "Starting serena…", out, 80, interrupt,
 		tea.WithInput(in),
 		tea.WithWindowSize(80, 24),
 	)
@@ -111,7 +110,7 @@ func TestWaitingStopsWhenTheContextIsCancelled(t *testing.T) {
 func TestWaitingWithoutATerminalDrawsNothing(t *testing.T) {
 	// given
 	out := &syncBuffer{}
-	w := startWaiting(t.Context(), "Starting…", out, false, 80, nil)
+	w := &Waiting{out: out}
 
 	// when
 	returnsWithin(t, func() {
@@ -162,18 +161,9 @@ func TestWaitingLongTextIsCutAtTheTerminalWidth(t *testing.T) {
 	assert.True(t, strings.HasSuffix(ansi.Strip(result.Content), "…"))
 }
 
-func drawnWaitingModel(t *testing.T) tea.Model {
-	t.Helper()
-	var m tea.Model = newWaitingModel("Starting…", 80)
-	for range 2 {
-		m, _ = m.Update(spinner.TickMsg{ID: m.(waitingModel).spinner.ID()})
-	}
-	return m
-}
-
 func TestWaitingStopEmptiesTheViewAndQuits(t *testing.T) {
 	// given
-	m := drawnWaitingModel(t)
+	m := newWaitingModel("Starting…", 80)
 
 	// when
 	next, cmd := m.Update(waitingStopMsg{})
@@ -182,18 +172,6 @@ func TestWaitingStopEmptiesTheViewAndQuits(t *testing.T) {
 	assert.Empty(t, next.View().Content)
 	require.NotNil(t, cmd)
 	assert.Equal(t, tea.QuitMsg{}, cmd())
-}
-
-func TestWaitingStopBeforeTheFirstFrameWaitsForIt(t *testing.T) {
-	// given
-	m := newWaitingModel("Starting…", 80)
-
-	// when
-	next, cmd := m.Update(waitingStopMsg{})
-
-	// then
-	assert.NotEmpty(t, next.View().Content)
-	assert.Nil(t, cmd)
 }
 
 func TestWaitingSetTextAfterStopDoesNotBlock(t *testing.T) {
@@ -240,43 +218,6 @@ func TestWaitingPrintlnRightAfterStartKeepsTheLine(t *testing.T) {
 	assert.Contains(t, ansi.Strip(out.String()), "starting mcp context7: exit status 1")
 }
 
-func TestWaitingPrintBeforeTheFirstFrameIsHeldBack(t *testing.T) {
-	tests := []struct {
-		name  string
-		ticks int
-	}{
-		{name: "no tick yet", ticks: 0},
-		{name: "only the tick from Init", ticks: 1},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			// given
-			var m tea.Model = newWaitingModel("Starting…", 80)
-			for range tc.ticks {
-				m, _ = m.Update(spinner.TickMsg{ID: m.(waitingModel).spinner.ID()})
-			}
-
-			// when
-			_, cmd := m.Update(waitingPrintMsg("starting mcp context7: exit status 1"))
-
-			// then
-			assert.Nil(t, cmd)
-		})
-	}
-}
-
-func TestWaitingPrintAfterTheFirstFrameIsSent(t *testing.T) {
-	// given
-	m := drawnWaitingModel(t)
-
-	// when
-	_, cmd := m.Update(waitingPrintMsg("starting mcp context7: exit status 1"))
-
-	// then
-	assert.NotNil(t, cmd)
-}
-
 func TestWaitingPrintlnAfterStopWritesThePlainLine(t *testing.T) {
 	// given
 	out := &syncBuffer{}
@@ -315,7 +256,7 @@ func TestWaitingConcurrentPrintlnAndStopPrintsEachLineOnce(t *testing.T) {
 func TestWaitingPrintlnWithoutATerminalWritesThePlainLine(t *testing.T) {
 	// given
 	out := &syncBuffer{}
-	w := startWaiting(t.Context(), "Starting…", out, false, 80, nil)
+	w := &Waiting{out: out}
 
 	// when
 	w.Println("starting mcp context7: exit status 1")
@@ -327,7 +268,7 @@ func TestWaitingPrintlnWithoutATerminalWritesThePlainLine(t *testing.T) {
 func TestWaitingPrintlnWithEmptyTextWritesNothing(t *testing.T) {
 	// given
 	out := &syncBuffer{}
-	w := startWaiting(t.Context(), "Starting…", out, false, 80, nil)
+	w := &Waiting{out: out}
 
 	// when
 	w.Println("")

@@ -92,11 +92,8 @@ func (m *model) handleCompletionKey(msg tea.KeyPressMsg) bool {
 		m.completer.next()
 	case "tab":
 		m.setInput("/" + m.completer.selected() + " ")
-		m.completer.update(m.input.Value())
 	case "enter":
-		text := "/" + m.completer.selected()
-		m.completer.close()
-		m.submit(text)
+		m.submit("/" + m.completer.selected())
 	case "esc":
 		m.completer.close()
 	default:

@@ -2,31 +2,22 @@ package chat
 
 import "slices"
 
-// Line is one entry in the transcript: the text to show and the [Kind]
-// a front-end styles it by. Text carries no decoration — no prompt glyph, no
-// bullet, no indent — so a renderer is free to present it however it likes.
-//
-// Detail is the second half of a paired entry and is empty for most kinds. For
-// [Activity] it holds the tool result belonging to the call in Text, so
-// a renderer can style request and response differently without parsing.
+// Line is one entry in the transcript. Detail is the tool result of an [Activity]
+// line and is empty for the other kinds.
 type Line struct {
 	Kind   Kind
 	Text   string
 	Detail string
 }
 
-// Cursor marks how much of the transcript a front-end has already shown. The
-// zero value is the start of the transcript; pass each Cursor [Chat.Next]
-// returns back to the following call.
+// Cursor is a position in the transcript. The zero value is the start.
 type Cursor struct {
 	epoch uint64
 	n     int
 }
 
-// Next returns a copy of the lines added since cur, and the cursor to pass next
-// time. If /clear reset the transcript after cur was taken, it returns
-// the new transcript from its first line, so a front-end printing incrementally
-// never skips or repeats a line.
+// Next returns the lines added since cur, and the cursor for the next call. After
+// /clear, it starts again from the first line of the new transcript.
 func (c *Chat) Next(cur Cursor) ([]Line, Cursor) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

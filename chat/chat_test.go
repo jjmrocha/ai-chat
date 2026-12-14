@@ -90,26 +90,6 @@ func TestTurnReportsAgentError(t *testing.T) {
 	assert.Equal(t, "Error: upstream down", lines[1].Text)
 }
 
-func TestTurnReportsMissingResponse(t *testing.T) {
-	// given
-	backend := &mockedAgentBackend{
-		processFunc: func(context.Context, string) (*agent.Response, error) {
-			return nil, nil
-		},
-	}
-	c, _ := newTestChat(t, backend)
-
-	// when
-	c.Submit("hi")
-	c.Wait()
-
-	// then
-	lines := transcript(c)
-	require.Len(t, lines, 2)
-	assert.Equal(t, Error, lines[1].Kind)
-	assert.Equal(t, "No response received.", lines[1].Text)
-}
-
 func TestUnknownSlashInputIsSentToTheAgentAsTyped(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -199,15 +179,7 @@ func TestSkillCommandIsRecordedAsAUserTurn(t *testing.T) {
 
 func TestProgressIsThinkingDuringASkillCommand(t *testing.T) {
 	// given
-	started := make(chan bool, 1)
-	release := make(chan struct{})
-	backend := &mockedAgentBackend{
-		processFunc: func(context.Context, string) (*agent.Response, error) {
-			started <- true
-			<-release
-			return &agent.Response{Content: "reply"}, nil
-		},
-	}
+	backend, started, release := blockedBackend()
 	c, _ := newTestChat(t, backend, WithSkillCommand("brainstorm", "Explore"))
 
 	// when
@@ -222,28 +194,22 @@ func TestProgressIsThinkingDuringASkillCommand(t *testing.T) {
 
 func TestCommandsSubmittedWhileIdleDoNotRunConcurrently(t *testing.T) {
 	// given
-	started := make(chan bool, 4)
-	release := make(chan struct{})
-	backend := &mockedAgentBackend{}
-	c, _ := newTestChat(t, backend, WithCommand(blockingCommand{
-		name:    "hold",
-		started: started,
-		release: release,
-	}))
+	hold := newBlockingCommand()
+	c, _ := newTestChat(t, &mockedAgentBackend{}, WithCommand(hold))
 
 	// when
 	c.Submit("/hold")
 	c.Submit("/hold")
 
 	// then
-	<-started
+	<-hold.started
 	select {
-	case <-started:
+	case <-hold.started:
 		t.Fatal("second command started before the first finished")
 	case <-time.After(50 * time.Millisecond):
 	}
-	close(release)
-	<-started
+	close(hold.release)
+	<-hold.started
 	c.Wait()
 }
 
@@ -275,66 +241,49 @@ func TestCommandsAndTurnsShareOneQueueInOrder(t *testing.T) {
 
 func TestSlashCommandMarksChatBusy(t *testing.T) {
 	// given
-	release := make(chan struct{})
-	observed := make(chan bool, 1)
-	backend := &mockedAgentBackend{}
-	c, _ := newTestChat(t, backend, WithCommand(blockingCommand{
-		name:    "hold",
-		started: observed,
-		release: release,
-	}))
+	hold := newBlockingCommand()
+	c, _ := newTestChat(t, &mockedAgentBackend{}, WithCommand(hold))
 
 	// when
 	c.Submit("/hold")
-	<-observed
+	<-hold.started
 
 	// then
 	assert.True(t, c.Busy())
-	close(release)
+	close(hold.release)
 	c.Wait()
 	assert.False(t, c.Busy())
 }
 
 func TestProgressNamesTheRunningCommand(t *testing.T) {
 	// given
-	release := make(chan struct{})
-	observed := make(chan bool, 1)
-	backend := &mockedAgentBackend{}
-	c, _ := newTestChat(t, backend, WithCommand(blockingCommand{
-		name:    "hold",
-		started: observed,
-		release: release,
-	}))
+	hold := newBlockingCommand()
+	c, _ := newTestChat(t, &mockedAgentBackend{}, WithCommand(hold))
 
 	// when
 	c.Submit("/hold there")
-	<-observed
+	<-hold.started
 
 	// then
 	assert.Equal(t, Progress{Stage: RunningCommand, Detail: "/hold there"}, c.Progress())
-	close(release)
+	close(hold.release)
 	c.Wait()
 	assert.Equal(t, Progress{}, c.Progress())
 }
 
 func TestProgressReportsTheToolInFlightOverTheRunningCommand(t *testing.T) {
 	// given
-	release := make(chan struct{})
-	observed := make(chan bool, 1)
-	c, _ := newTestChat(t, &mockedAgentBackend{}, WithCommand(blockingCommand{
-		name:    "hold",
-		started: observed,
-		release: release,
-	}))
+	hold := newBlockingCommand()
+	c, _ := newTestChat(t, &mockedAgentBackend{}, WithCommand(hold))
 	c.Submit("/hold")
-	<-observed
+	<-hold.started
 
 	// when
 	agentFeedback{c}.ToolCalled("read", nil)
 
 	// then
 	assert.Equal(t, Progress{Stage: RunningTool, Detail: "read()"}, c.Progress())
-	close(release)
+	close(hold.release)
 	c.Wait()
 }
 
@@ -351,20 +300,11 @@ func TestProgressIsIdleBeforeAnyInput(t *testing.T) {
 
 func TestProgressReportsCancellingOverTheToolInFlight(t *testing.T) {
 	// given
-	started := make(chan bool, 1)
-	release := make(chan struct{})
-	var c *Chat
-	backend := &mockedAgentBackend{
-		processFunc: func(ctx context.Context, _ string) (*agent.Response, error) {
-			agentFeedback{c}.ToolCalled("read", nil)
-			started <- true
-			<-release
-			return nil, ctx.Err()
-		},
-	}
-	c, _ = newTestChat(t, backend)
+	backend, started, release := blockedBackend()
+	c, _ := newTestChat(t, backend)
 	c.Submit("hello")
 	<-started
+	agentFeedback{c}.ToolCalled("read", nil)
 
 	// when
 	c.Cancel()
@@ -377,15 +317,7 @@ func TestProgressReportsCancellingOverTheToolInFlight(t *testing.T) {
 
 func TestProgressReportsHowLongTheTurnHasBeenThinking(t *testing.T) {
 	// given
-	started := make(chan bool, 1)
-	release := make(chan struct{})
-	backend := &mockedAgentBackend{
-		processFunc: func(context.Context, string) (*agent.Response, error) {
-			started <- true
-			<-release
-			return &agent.Response{Content: "reply"}, nil
-		},
-	}
+	backend, started, release := blockedBackend()
 	c, _ := newTestChat(t, backend)
 	clock := newFakeClock()
 	c.now = clock.current
@@ -404,15 +336,7 @@ func TestProgressReportsHowLongTheTurnHasBeenThinking(t *testing.T) {
 
 func TestProgressReportsHowLongTheToolHasRunNotTheTurn(t *testing.T) {
 	// given
-	started := make(chan bool, 1)
-	release := make(chan struct{})
-	backend := &mockedAgentBackend{
-		processFunc: func(context.Context, string) (*agent.Response, error) {
-			started <- true
-			<-release
-			return &agent.Response{Content: "reply"}, nil
-		},
-	}
+	backend, started, release := blockedBackend()
 	c, _ := newTestChat(t, backend)
 	clock := newFakeClock()
 	c.now = clock.current
@@ -433,15 +357,7 @@ func TestProgressReportsHowLongTheToolHasRunNotTheTurn(t *testing.T) {
 
 func TestProgressRestartsThinkingTimeWhenTheToolReturns(t *testing.T) {
 	// given
-	started := make(chan bool, 1)
-	release := make(chan struct{})
-	backend := &mockedAgentBackend{
-		processFunc: func(context.Context, string) (*agent.Response, error) {
-			started <- true
-			<-release
-			return &agent.Response{Content: "reply"}, nil
-		},
-	}
+	backend, started, release := blockedBackend()
 	c, _ := newTestChat(t, backend)
 	clock := newFakeClock()
 	c.now = clock.current
@@ -463,17 +379,12 @@ func TestProgressRestartsThinkingTimeWhenTheToolReturns(t *testing.T) {
 
 func TestProgressReportsHowLongTheCommandHasRun(t *testing.T) {
 	// given
-	release := make(chan struct{})
-	observed := make(chan bool, 1)
-	c, _ := newTestChat(t, &mockedAgentBackend{}, WithCommand(blockingCommand{
-		name:    "hold",
-		started: observed,
-		release: release,
-	}))
+	hold := newBlockingCommand()
+	c, _ := newTestChat(t, &mockedAgentBackend{}, WithCommand(hold))
 	clock := newFakeClock()
 	c.now = clock.current
 	c.Submit("/hold")
-	<-observed
+	<-hold.started
 	clock.advance(4 * time.Second)
 
 	// when
@@ -481,21 +392,13 @@ func TestProgressReportsHowLongTheCommandHasRun(t *testing.T) {
 
 	// then
 	assert.Equal(t, Progress{Stage: RunningCommand, Detail: "/hold", Elapsed: 4 * time.Second}, result)
-	close(release)
+	close(hold.release)
 	c.Wait()
 }
 
 func TestProgressRestartsTheTimeForTheNextQueuedInput(t *testing.T) {
 	// given
-	started := make(chan bool, 1)
-	release := make(chan struct{})
-	backend := &mockedAgentBackend{
-		processFunc: func(context.Context, string) (*agent.Response, error) {
-			started <- true
-			<-release
-			return &agent.Response{Content: "reply"}, nil
-		},
-	}
+	backend, started, release := blockedBackend()
 	c, _ := newTestChat(t, backend)
 	clock := newFakeClock()
 	c.now = clock.current
@@ -518,15 +421,7 @@ func TestProgressRestartsTheTimeForTheNextQueuedInput(t *testing.T) {
 
 func TestProgressReportsNoElapsedTimeWhileCancelling(t *testing.T) {
 	// given
-	started := make(chan bool, 1)
-	release := make(chan struct{})
-	backend := &mockedAgentBackend{
-		processFunc: func(ctx context.Context, _ string) (*agent.Response, error) {
-			started <- true
-			<-release
-			return nil, ctx.Err()
-		},
-	}
+	backend, started, release := blockedBackend()
 	c, _ := newTestChat(t, backend)
 	clock := newFakeClock()
 	c.now = clock.current
@@ -546,18 +441,7 @@ func TestProgressReportsNoElapsedTimeWhileCancelling(t *testing.T) {
 
 func TestQueuedInputIsReportedAndDrained(t *testing.T) {
 	// given
-	release := make(chan struct{})
-	started := make(chan bool, 1)
-	backend := &mockedAgentBackend{
-		processFunc: func(context.Context, string) (*agent.Response, error) {
-			select {
-			case started <- true:
-			default:
-			}
-			<-release
-			return &agent.Response{Content: "ok"}, nil
-		},
-	}
+	backend, started, release := blockedBackend()
 	c, _ := newTestChat(t, backend)
 
 	// when
@@ -588,8 +472,7 @@ func TestExitCommandNotifiesObserver(t *testing.T) {
 
 func TestQuitWithoutObserverDoesNotPanic(t *testing.T) {
 	// given
-	c := newChat("TEST", &mockedModelBackend{})
-	c.agent = &mockedAgentBackend{}
+	c := newChat("TEST", &mockedAgentBackend{})
 
 	// when / then
 	assert.NotPanics(t, commandContext{c: c}.Quit)
@@ -658,16 +541,14 @@ func TestConcurrentSubmitsAllRunAndLeaveNothingQueued(t *testing.T) {
 
 	// when
 	var wg sync.WaitGroup
-	for i := 0; i < 40; i++ {
-		wg.Add(1)
-		go func(i int) {
-			defer wg.Done()
+	for i := range 40 {
+		wg.Go(func() {
 			if i%2 == 0 {
 				c.Submit("/help")
 				return
 			}
 			c.Submit("msg")
-		}(i)
+		})
 	}
 	wg.Wait()
 	c.Wait()
@@ -705,10 +586,11 @@ type recordingCommand struct {
 
 func (r recordingCommand) Name() string { return r.name }
 func (r recordingCommand) Help() string { return "record" }
-func (r recordingCommand) Run(command.Context, string) {
+func (r recordingCommand) Run(command.Context, string) error {
 	r.mu.Lock()
+	defer r.mu.Unlock()
 	*r.log = append(*r.log, r.name)
-	r.mu.Unlock()
+	return nil
 }
 
 type argsCommand struct {
@@ -716,21 +598,11 @@ type argsCommand struct {
 	args string
 }
 
-func (a *argsCommand) Name() string                       { return a.name }
-func (a *argsCommand) Help() string                       { return "args" }
-func (a *argsCommand) Run(_ command.Context, args string) { a.args = args }
-
-type blockingCommand struct {
-	name    string
-	started chan bool
-	release chan struct{}
-}
-
-func (b blockingCommand) Name() string { return b.name }
-func (b blockingCommand) Help() string { return "block" }
-func (b blockingCommand) Run(ctx command.Context, _ string) {
-	b.started <- true
-	<-b.release
+func (a *argsCommand) Name() string { return a.name }
+func (a *argsCommand) Help() string { return "args" }
+func (a *argsCommand) Run(_ command.Context, args string) error {
+	a.args = args
+	return nil
 }
 
 func blockingUntilCancelled(started chan<- bool) func(context.Context, string) (*agent.Response, error) {

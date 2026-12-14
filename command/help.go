@@ -1,15 +1,13 @@
 package command
 
 import (
-	"slices"
-	"strings"
+	"fmt"
 	"unicode/utf8"
 
 	"github.com/jjmrocha/go-algo/fn"
 )
 
-// Registry is the set of commands /help lists. chat.Chat implements it, so
-// [Help] is registered for you.
+// Registry is what /help needs. *chat.Chat implements it.
 type Registry interface {
 	// Commands returns every registered command, sorted by name.
 	Commands() []Command
@@ -17,9 +15,8 @@ type Registry interface {
 
 type helpCmd struct{ reg Registry }
 
-// Help returns the /help command, which lists every command in reg with its
-// usage and description, aligned in two columns. It is registered
-// automatically; pass your own through chat.WithCommand to replace it.
+// Help returns the /help command, which lists the commands in reg. chat.New
+// registers it.
 func Help(reg Registry) Command {
 	return helpCmd{reg: reg}
 }
@@ -32,27 +29,19 @@ func (helpCmd) Help() string {
 	return "Show this message"
 }
 
-func (c helpCmd) Run(ctx Context, _ string) {
+func (c helpCmd) Run(ctx Context, _ string) error {
 	ctx.Info(helpText(c.reg.Commands()))
+	return nil
 }
 
 func helpText(cmds []Command) string {
-	type entry struct{ usage, desc string }
-
-	entries := fn.Map(cmds, func(cmd Command) entry {
-		return entry{usage: usageOf(cmd), desc: cmd.Help()}
-	})
-	slices.SortFunc(entries, func(a, b entry) int { return strings.Compare(a.usage, b.usage) })
-
-	width := fn.Fold(entries, 0, func(w int, e entry) int {
-		return max(w, utf8.RuneCountInString(e.usage))
+	width := fn.Fold(cmds, 0, func(width int, cmd Command) int {
+		return max(width, utf8.RuneCountInString(usageOf(cmd)))
 	})
 
-	lines := fn.Map(entries, func(e entry) string {
-		pad := strings.Repeat(" ", width-utf8.RuneCountInString(e.usage))
-		return "  " + e.usage + pad + " " + e.desc
-	})
-	return strings.Join(append([]string{"Commands:"}, lines...), "\n")
+	return listText("Commands", fn.Map(cmds, func(cmd Command) string {
+		return fmt.Sprintf("%-*s %s", width, usageOf(cmd), cmd.Help())
+	}))
 }
 
 func usageOf(cmd Command) string {

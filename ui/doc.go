@@ -1,29 +1,24 @@
-// Package ui is a Bubble Tea front-end for a chat.Chat.
+// Package ui is the terminal front-end for a chat.Chat, built on Bubble Tea.
 //
-// [Run] shows the chat: hand it a core and it takes over the terminal until
-// the user quits. It observes the core for changes and decides how every line
-// looks; the core decides what the lines say.
+// [Run] shows the chat until the user quits. [StartWaiting] shows a spinner and a
+// message before that, while a program starts.
 //
-// [StartWaiting] shows a one-line spinner with a message for slow work before
-// the chat opens, such as an app's startup. Lines printed with
-// [Waiting.Println] stay above it, and [Waiting.Stop] erases it.
+// The UI uses a few rows at the bottom of the terminal. Finished lines go into the
+// terminal's scrollback, so the user can select, copy and scroll them as usual.
+// They are not drawn again, so they keep their width when the window is resized.
 //
-// The UI renders inline rather than taking over the screen. Finished transcript
-// lines are printed above a small live region holding the thinking row, title
-// bar, input and status line, so the conversation lands in the terminal's own
-// scrollback and selection, copying and scrolling stay the terminal's. The
-// trade-off is that printed lines are never repainted, so resizing leaves
-// earlier markdown wrapped at the old width.
+// Keys:
 //
-// Keys: Enter sends, Shift+Enter (or Alt+Enter, Ctrl+J) inserts a newline, Up
-// and Down walk prompt history, Esc cancels the running turn or command and
-// drops queued prompts, Ctrl+C quits.
+//   - Enter sends the input.
+//   - Shift+Enter, Alt+Enter or Ctrl+J adds a line.
+//   - Up and Down show earlier and later inputs.
+//   - Esc stops the running turn or command and discards queued input.
+//   - Ctrl+C quits.
 //
-// Colors come from one fixed palette that cannot be switched. Every value is
-// either an ANSI index, which the terminal's own profile defines, or empty,
-// meaning the terminal's default text color — a fixed set of hex colors can
-// only be right for the background it was tuned against, and neither this
-// package nor the program embedding it can know the user's. Markdown replies
-// follow the same rule: glamour's dark layout with every color taken from the
-// palette, and fenced code highlighted in the 16 basic ANSI colors.
+// A "/" at the start of the input opens a list of commands. There, Up and Down
+// select, Enter runs the selected command, Tab fills it in and Esc closes the
+// list.
+//
+// All colors are ANSI color numbers, so the terminal's theme decides how they
+// look. They cannot be configured.
 package ui

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestClearCommand(t *testing.T) {
@@ -19,13 +20,12 @@ func TestClearCommand(t *testing.T) {
 		}
 
 		// when
-		Clear().Run(ctx, "")
+		err := Clear().Run(ctx, "")
 
 		// then
 		assert.True(t, cleared)
-		if assert.Len(t, ctx.printed, 1) {
-			assert.Equal(t, "Context cleared.", ctx.printed[0].text)
-		}
+		require.NoError(t, err)
+		assert.Equal(t, []string{"Context cleared."}, ctx.printed)
 	})
 
 	t.Run("clear error prints error", func(t *testing.T) {
@@ -37,12 +37,10 @@ func TestClearCommand(t *testing.T) {
 		}
 
 		// when
-		Clear().Run(ctx, "")
+		err := Clear().Run(ctx, "")
 
 		// then
-		if assert.Len(t, ctx.printed, 1) {
-			assert.Equal(t, errorStream, ctx.printed[0].kind)
-			assert.Equal(t, "Error: session error", ctx.printed[0].text)
-		}
+		assert.EqualError(t, err, "session error")
+		assert.Empty(t, ctx.printed)
 	})
 }

@@ -43,8 +43,6 @@ func (m *mockedChatCore) Next(cur chat.Cursor) ([]chat.Line, chat.Cursor) {
 	return m.nextFunc(cur)
 }
 
-func (m *mockedChatCore) Busy() bool { return m.busy.Load() }
-
 func (m *mockedChatCore) StatusText() string {
 	if m.statusTextFunc == nil {
 		return ""
@@ -53,10 +51,13 @@ func (m *mockedChatCore) StatusText() string {
 }
 
 func (m *mockedChatCore) Progress() chat.Progress {
-	if m.progressFunc == nil {
-		return chat.Progress{}
+	if m.progressFunc != nil {
+		return m.progressFunc()
 	}
-	return m.progressFunc()
+	if m.busy.Load() {
+		return chat.Progress{Stage: chat.Thinking}
+	}
+	return chat.Progress{}
 }
 
 func (m *mockedChatCore) Submit(text string) {
@@ -79,9 +80,9 @@ type stubCommand struct {
 	help string
 }
 
-func (s stubCommand) Name() string                { return s.name }
-func (s stubCommand) Help() string                { return s.help }
-func (s stubCommand) Run(command.Context, string) {}
+func (s stubCommand) Name() string                      { return s.name }
+func (s stubCommand) Help() string                      { return s.help }
+func (s stubCommand) Run(command.Context, string) error { return nil }
 
 func stubCommands(names ...string) []command.Command {
 	cmds := make([]command.Command, len(names))

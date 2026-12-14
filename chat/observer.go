@@ -1,21 +1,18 @@
 package chat
 
-// Observer receives the core's two signals to a front-end. A Chat never renders
-// or exits the program itself; it calls these instead.
-//
-// Both methods may be called from any goroutine, including while the caller is
-// inside a Chat method, so an implementation must not block.
+// Observer receives signals from a [Chat]. Both methods can be called from any
+// goroutine and must not block.
 type Observer interface {
-	// TranscriptChanged reports that the transcript gained a line or was
-	// reset, and that the front-end should re-render.
-	TranscriptChanged()
+	// Changed reports a change in the transcript, the progress or the status
+	// line.
+	Changed()
 
-	// Quit reports that the session should end, in response to /exit.
+	// Quit reports that the user ran /exit.
 	Quit()
 }
 
-// SetObserver installs the observer notified on transcript changes and on
-// /exit, replacing any previous one. Passing nil silences both signals.
+// SetObserver replaces the observer. A nil o removes it. ui.Run sets its own
+// observer.
 func (c *Chat) SetObserver(o Observer) {
 	c.mu.Lock()
 	c.observer = o
@@ -30,7 +27,7 @@ func (c *Chat) quit() {
 
 func (c *Chat) notify() {
 	if o := c.currentObserver(); o != nil {
-		o.TranscriptChanged()
+		o.Changed()
 	}
 }
 

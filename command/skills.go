@@ -1,9 +1,8 @@
 package command
 
-// SkillCatalog is the skill collection /skills lists. Pass one to [Skills], or
-// to chat.WithSkills, which wires it for you.
+// SkillCatalog is what /skills needs. *skills.Collection implements it.
 type SkillCatalog interface {
-	// Skills lists the names of the registered skills.
+	// Skills returns the names of the registered skills.
 	Skills() []string
 }
 
@@ -22,6 +21,7 @@ func (skillsCmd) Help() string {
 	return "List available skills"
 }
 
-func (c skillsCmd) Run(ctx Context, _ string) {
+func (c skillsCmd) Run(ctx Context, _ string) error {
 	printList(ctx, "Skills", "No skills registered.", c.coll.Skills())
+	return nil
 }

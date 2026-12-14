@@ -2,10 +2,8 @@ package ui
 
 import (
 	"context"
-	"os"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/term"
 
 	"github.com/jjmrocha/ai-chat/chat"
 	"github.com/jjmrocha/ai-chat/command"
@@ -14,7 +12,6 @@ import (
 type chatCore interface {
 	Name() string
 	Next(cur chat.Cursor) ([]chat.Line, chat.Cursor)
-	Busy() bool
 	StatusText() string
 	Progress() chat.Progress
 	Submit(text string)
@@ -31,22 +28,18 @@ type (
 
 type observer struct{ program *tea.Program }
 
-func (o *observer) TranscriptChanged() { go o.program.Send(refreshMsg{}) }
+func (o *observer) Changed() { go o.program.Send(refreshMsg{}) }
 
 func (o *observer) Quit() { go o.program.Send(quitMsg{}) }
 
-// Run renders core in the terminal and blocks until the user quits with Ctrl+C
-// or /exit, or until ctx is cancelled.
+// Run shows core in the terminal until the user quits or ctx is cancelled. It
+// returns nil when the user quits, and an error when ctx is cancelled or the
+// terminal fails.
 //
-// It installs itself as the core's observer, so there is no need to call
-// chat.Chat.SetObserver beforehand. Before returning it closes core with
-// chat.Chat.Close, cancelling any turn still running and waiting for it, so the
-// agent is idle once Run returns. It returns the Bubble Tea program's error, or
-// nil on a clean exit.
+// Run replaces the observer of core. Before it returns, it calls chat.Chat.Close,
+// so the agent is idle afterwards.
 func Run(ctx context.Context, core *chat.Chat) error {
-	width, height, _ := term.GetSize(os.Stdout.Fd())
-	m := newModel(core).printBacklog(os.Stdout, width, height)
-	p := tea.NewProgram(m, tea.WithContext(ctx))
+	p := tea.NewProgram(newModel(core), tea.WithContext(ctx))
 	core.SetObserver(&observer{program: p})
 	defer core.Close()
 	_, err := p.Run()

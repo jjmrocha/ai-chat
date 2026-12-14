@@ -7,10 +7,9 @@ import (
 	"github.com/jjmrocha/ai-toolkit/llm"
 )
 
-// StatusInfo is the state a status line is built from: the active model and
-// provider, the reasoning effort, how full the context window is as a
-// percentage, and the token total of the last turn. ContextPercent is zero when
-// the model client reports no context size.
+// StatusInfo is the input of a [StatusFormatter]. Tokens counts the prompt and
+// the reply of the last model request. ContextPercent is the percentage of the
+// context window that they use, or zero when the window size is unknown.
 type StatusInfo struct {
 	Model          string
 	Provider       llm.Provider
@@ -19,15 +18,12 @@ type StatusInfo struct {
 	Tokens         int
 }
 
-// StatusFormatter renders the status line a front-end shows below the input.
-// Install one with [WithStatusFormatter].
+// StatusFormatter returns the text of the status line. See [WithStatusFormatter].
 type StatusFormatter func(StatusInfo) string
 
-// StatusText returns the status line: the active model and provider, the
-// reasoning effort and how much of the context window the last turn used,
-// rendered by the status formatter. It never waits on the model client, not
-// even while /model is switching models, so a front-end may call it on every
-// frame.
+// StatusText returns the status line: by default the model, the effort, the
+// context use and the token count. It never waits for the agent, even while
+// /model runs.
 func (c *Chat) StatusText() string { return c.statusFmt(c.status()) }
 
 func (c *Chat) status() StatusInfo {
@@ -48,7 +44,7 @@ func (c *Chat) status() StatusInfo {
 }
 
 func (c *Chat) refreshModel() {
-	info, effort := *c.model.ModelInfo(), c.model.Effort()
+	info, effort := *c.agent.ModelInfo(), c.agent.Effort()
 	info.Name = sanitize(info.Name)
 	c.mutate(func() { c.modelInfo, c.effort = info, effort })
 }

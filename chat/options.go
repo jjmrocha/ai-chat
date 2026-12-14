@@ -7,22 +7,21 @@ import (
 	"github.com/jjmrocha/ai-toolkit/subagent"
 )
 
-// Option configures a [Chat] at construction. Options are applied in order, so
-// a later one may replace what an earlier one registered.
+// Option configures a [Chat]. Pass options to [New].
 type Option func(*Chat)
 
-// WithCommand registers a slash command, replacing any command already
-// registered under the same name — including the built-in /help and /exit.
+// WithCommand registers cmd. It replaces a command with the same name, including
+// /help and /exit.
 func WithCommand(cmd command.Command) Option {
 	return func(c *Chat) { c.register(cmd) }
 }
 
-// WithModelCommand registers /model, which lists models or switches the agent
-// to one of them. The agent's model when the option is applied is added first
-// when models does not list it, so an empty models offers only that model.
+// WithModelCommand registers /model, which lists models or switches to one of
+// them. If models does not contain the agent's current model, that model is added
+// first.
 func WithModelCommand(models []string) Option {
 	return func(c *Chat) {
-		c.register(command.Model(c.model, withModel(models, c.model.ModelInfo().Name)))
+		c.register(command.Model(c.agent, withModel(models, c.agent.ModelInfo().Name)))
 	}
 }
 
@@ -34,39 +33,38 @@ func withModel(models []string, model string) []string {
 	return append([]string{model}, models...)
 }
 
-// WithEffortCommand registers /effort, which lists the reasoning effort levels
-// the current model accepts or switches to one.
+// WithEffortCommand registers /effort, which lists the reasoning efforts the
+// current model accepts, or switches to one of them.
 func WithEffortCommand() Option {
-	return func(c *Chat) { c.register(command.Effort(c.model)) }
+	return func(c *Chat) { c.register(command.Effort(c.agent)) }
 }
 
-// WithCompactCommand registers /compact, which forces context compaction.
+// WithCompactCommand registers /compact, which summarizes the older turns.
 func WithCompactCommand() Option { return WithCommand(command.Compact()) }
 
-// WithClearCommand registers /clear, which resets the conversation.
+// WithClearCommand registers /clear, which starts a new conversation.
 func WithClearCommand() Option { return WithCommand(command.Clear()) }
 
-// WithMCP registers /mcp, which lists the MCP servers mgr knows about and
-// toggles them at runtime.
+// WithMCP registers /mcp, which lists, starts and stops the MCP servers of mgr.
+// mgr must not be nil.
 func WithMCP(mgr command.MCPController) Option {
 	return WithCommand(command.MCP(mgr))
 }
 
-// WithSkills registers /skills, which lists the skills in coll.
+// WithSkills registers /skills, which lists the skills in coll. coll must not be
+// nil.
 func WithSkills(coll command.SkillCatalog) Option {
 	return WithCommand(command.Skills(coll))
 }
 
-// WithSkillCommand registers /name, which sends its input to the agent as a
-// user turn, exactly as typed, so the agent can pick up the skill. /help and
-// completion show description.
+// WithSkillCommand registers /name for a skill. Its input goes to the agent as
+// typed, and the agent loads the skill. /help shows description.
 func WithSkillCommand(name, description string) Option {
 	return WithCommand(skillCommand{name: name, description: description})
 }
 
-// WithSubagents shows the work of mgr's running sub-agent in
-// [Progress].Subagent. It replaces the [subagent.Feedback] set on mgr. A nil
-// mgr does nothing.
+// WithSubagents shows the work of the running sub-agent in [Progress].Subagent.
+// It replaces the [subagent.Feedback] of mgr. A nil mgr does nothing.
 func WithSubagents(mgr *subagent.Manager) Option {
 	return func(c *Chat) {
 		if mgr == nil {
@@ -76,24 +74,17 @@ func WithSubagents(mgr *subagent.Manager) Option {
 	}
 }
 
-// WithDefaultCommands registers every built-in command that needs no external
-// dependency: /effort, /compact and /clear. /model takes its list of models, and
-// /mcp and /skills take a collaborator, so they have their own options.
+// WithDefaultCommands registers /effort, /compact and /clear.
 func WithDefaultCommands() Option {
 	return func(c *Chat) {
-		for _, opt := range []Option{
-			WithEffortCommand(),
-			WithCompactCommand(),
-			WithClearCommand(),
-		} {
-			opt(c)
-		}
+		WithEffortCommand()(c)
+		WithCompactCommand()(c)
+		WithClearCommand()(c)
 	}
 }
 
-// WithTelemetryFormatter replaces the formatter that renders the per-turn
-// telemetry line. Returning an empty string suppresses the line. A nil f keeps
-// the default formatter.
+// WithTelemetryFormatter sets the formatter of the line shown after each turn. A
+// nil f keeps [DefaultTelemetryFormatter].
 func WithTelemetryFormatter(f TelemetryFormatter) Option {
 	return func(c *Chat) {
 		if f != nil {
@@ -102,8 +93,8 @@ func WithTelemetryFormatter(f TelemetryFormatter) Option {
 	}
 }
 
-// WithStatusFormatter replaces the formatter that renders the status line a
-// front-end shows below the input. A nil f keeps the default formatter.
+// WithStatusFormatter sets the formatter of the status line. A nil f keeps the
+// default.
 func WithStatusFormatter(f StatusFormatter) Option {
 	return func(c *Chat) {
 		if f != nil {

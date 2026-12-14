@@ -52,17 +52,14 @@ func TestChromaHexRejectsNonBasicIndexes(t *testing.T) {
 
 func TestMarkdownStyleUsesOnlyPaletteColors(t *testing.T) {
 	// given
-	p := defaultPalette
 	allowed := map[string]bool{}
-	for _, c := range []string{p.HeaderName, p.User, p.Footer, p.Error, p.Info, p.Activity, p.TurnSep, p.Telemetry} {
-		if c != "" {
-			allowed[c] = true
-			allowed[chromaHex(c)] = true
-		}
+	for _, c := range []string{accentColor, infoColor, mutedColor, errorColor} {
+		allowed[c] = true
+		allowed[chromaHex(c)] = true
 	}
 
 	// when
-	result := markdownStyle(p)
+	result := markdownStyle()
 
 	// then
 	for path, c := range colorFields(reflect.ValueOf(result), "StyleConfig") {
@@ -82,7 +79,7 @@ func TestMarkdownStyleLeavesGlamourDarkUntouched(t *testing.T) {
 	expectedKeyword := deref(dark.CodeBlock.Chroma.Keyword.Color)
 
 	// when
-	markdownStyle(defaultPalette)
+	markdownStyle()
 
 	// then
 	assert.Equal(t, expectedHeading, deref(glamourstyles.DarkStyleConfig.Heading.Color))

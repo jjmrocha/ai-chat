@@ -1,43 +1,81 @@
 # ai-chat
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/jjmrocha/ai-chat.svg)](https://pkg.go.dev/github.com/jjmrocha/ai-chat)
-![Go](https://img.shields.io/badge/go-1.27.1%2B-00ADD8?logo=go)
+![Go](https://img.shields.io/badge/go-1.27.5%2B-00ADD8?logo=go)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-ai-chat turns an [ai-toolkit](https://github.com/jjmrocha/ai-toolkit) agent into a
-terminal chat program with slash commands.
+Give your [ai-toolkit](https://github.com/jjmrocha/ai-toolkit) agent a chat in the
+terminal, with slash commands, a message queue and a live view of the tools it runs.
 
-I built this library for my own agents, and it follows my own preferences.
-More mature libraries exist. If this one fits your needs, use it.
+![A terminal chat. The agent calls two tools, answers with highlighted Go code, and the list of slash commands is open.](docs/demo.svg)
 
-```bash
-go get github.com/jjmrocha/ai-chat
-```
+I built this library for my own agents: [joe](https://github.com/jjmrocha/joe), a coding
+agent, and [warren](https://github.com/jjmrocha/warren), a financial analyst. It follows my
+own preferences. More mature libraries exist, but if this one fits your needs, use it. It is
+still at v0, so a new release can change the API.
 
-## Highlights
+## What it is like to use
 
-- The UI draws inline, so the conversation goes into the terminal's own scrollback.
-- Built-in slash commands switch the model and the effort, compact the context, and manage MCP servers and skills. You can add your own commands.
-- Messages that you send while the agent works wait in a queue, and `Esc` stops the running turn and clears that queue.
-- While a sub-agent runs, a row under the thinking line shows its tool calls, its token count and how many tokens came from cache.
-- A waiting line shows a spinner and a message while your program starts.
-- The core has no terminal dependency, so a test or a script can drive it.
-- Model and tool output cannot send escape sequences to your terminal.
+The conversation is printed into the terminal like the output of any other program, so you
+scroll, search and copy it the way you always do. Only the last few rows are redrawn. They
+hold the input, the status line and, while the agent works, the name of the running tool and
+how long it has taken.
+
+You can write the next message before the agent finishes the current one. It waits in a
+queue, and `Esc` stops the running turn and clears that queue. When the agent hands work to a
+sub-agent, one more row shows how many tools the sub-agent has called and how many tokens it
+has used.
+
+Type `/` and the matching commands appear above the input, as in the picture.
 
 ## Quick start
 
-A terminal chat agent on a local Ollama model:
+```bash
+go get github.com/jjmrocha/ai-chat
+ollama pull qwen3:8b
+```
+
+You need Go 1.27.5 or newer on Linux or macOS. ai-chat does not compile on Windows, because
+ai-toolkit depends on Unix process signals.
+
+This is a complete program. It runs on a local Ollama model and gives it the ai-toolkit tools
+for the date, the time and the time zone. The picture above comes from the same program with
+a larger model.
 
 ```go
-func run(ctx context.Context) error {
-	modelCfg := llm.Config{
-		Provider: llm.ProviderOllama,
-	}
+package main
 
-	model, err := llm.New(modelCfg)
+import (
+	"context"
+	"log"
+
+	"github.com/jjmrocha/ai-chat/chat"
+	"github.com/jjmrocha/ai-chat/ui"
+	"github.com/jjmrocha/ai-toolkit/agent"
+	"github.com/jjmrocha/ai-toolkit/llm"
+	"github.com/jjmrocha/ai-toolkit/packs"
+	"github.com/jjmrocha/ai-toolkit/tools"
+)
+
+func main() {
+	if err := run(context.Background()); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run(ctx context.Context) error {
+	model, err := llm.New(llm.Config{Provider: llm.ProviderOllama})
 	if err != nil {
 		return err
 	}
+
+	toolBox := tools.NewToolBox()
+
+	datePack, err := packs.DateTools(toolBox)
+	if err != nil {
+		return err
+	}
+	defer datePack.Close()
 
 	agentCfg := agent.Config{
 		Model:         "qwen3:8b",
@@ -55,107 +93,47 @@ func run(ctx context.Context) error {
 		chat.WithModelCommand([]string{"qwen3:8b", "llama3.2"}),
 	)
 
-	session := agent.SessionConfig{Prompt: "You are a helpful assistant."}
+	session := agent.SessionConfig{
+		Prompt:  "You are a helpful assistant. Answer in Markdown.",
+		ToolBox: toolBox,
+	}
 	agt.StartSession(session)
 
 	return ui.Run(ctx, core)
 }
 ```
 
-The agent holds the model and the effort, so `/model`, `/effort` and the status line work
-on the agent. Call `chat.New` before `StartSession`: the agent reports a resumed session
-only to the chat that exists when the session starts.
+Call `chat.New` before `StartSession`, as here. In the other order, a resumed conversation
+does not appear in the chat. Use one agent per chat, because `New` replaces the agent's
+`agent.Feedback`.
 
-[joe](https://github.com/jjmrocha/joe), a coding agent, and
-[warren](https://github.com/jjmrocha/warren), a financial analyst, are built this way.
+`ui.Run` closes the chat before it returns. It returns nil when the user quits, and an error
+when `ctx` is cancelled.
 
-## Packages
+## Slash commands
 
-| Package | What it does |
-| --- | --- |
-| [`chat`](#chat) | The headless core: transcript, input queue, commands and progress |
-| [`command`](#command) | The slash-command interface and the built-in commands |
-| [`ui`](#ui) | The terminal UI that shows a `chat.Chat`, and a waiting line for slow work before it |
-
-The full API reference is on
-[pkg.go.dev](https://pkg.go.dev/github.com/jjmrocha/ai-chat).
-
-### `chat`
-
-```go
-core := chat.New("CHAT", agt,
-	chat.WithDefaultCommands(),
-	chat.WithModelCommand(models),
-	chat.WithMCP(mcpManager),
-	chat.WithSkills(collection),
-	chat.WithSkillCommand("git-release", "Draft release notes"),
-	chat.WithSubagents(subagentManager),
-)
-```
-
-`New` installs the chat as the agent's `agent.Feedback`, so give each chat its own agent.
-`WithSubagents` does the same on the sub-agent manager and replaces any feedback that
-was set there.
-
-`Submit` returns at once. Turns and commands then run one at a time, in the order they
-arrived. `Cancel` stops the one that is running and drops everything still in the queue.
-
-The status line comes from a copy of the model details that the core keeps and
-refreshes after every command. Because of that copy, the status line keeps drawing
-while `/model` waits for the provider. `WithStatusFormatter` changes how the status line
-looks, and `WithTelemetryFormatter` changes the line printed after each turn. A nil
-formatter keeps the default. To add to the default line instead of replacing it, call
-`DefaultTelemetryFormatter` from your formatter.
-
-Before the core stores any text, it removes escape sequences and control characters,
-except newlines and tabs.
-
-To use the chat without a terminal, submit the input, wait for it to finish and read the
-transcript:
-
-```go
-core := chat.New("CHAT", agt)
-agt.StartSession(session)
-
-core.Submit("hello")
-core.Wait()
-
-lines, _ := core.Next(chat.Cursor{})
-for _, line := range lines {
-	fmt.Println(line.Text)
-}
-```
-
-`Wait` returns once every turn and command submitted so far has finished. `Next` returns
-the lines added since a cursor, and the zero `Cursor` is the start of the transcript. A
-long-running program can install an `Observer` with `SetObserver` to hear about each new
-line instead. Call `Close` at the end: it cancels the running work and waits for it to
-stop.
-
-### `command`
+`/help` and `/exit` are always there. You choose the others with options of `chat.New`.
 
 | Option | Command | What it does |
 | --- | --- | --- |
-| *(always)* | `/help` | Lists every registered command |
-| *(always)* | `/exit` | Quits |
-| `WithModelCommand(models)` | `/model [name]` | Lists the models, or changes to one of them |
-| `WithDefaultCommands` | `/effort [level]` | Lists the effort levels (`off`, `low`, `medium`, `max`), or changes to one. It offers only the levels the model accepts |
-| `WithDefaultCommands` | `/compact` | Summarizes the older turns now |
-| `WithDefaultCommands` | `/clear` | Starts a new conversation |
+| `WithModelCommand(models)` | `/model [name]` | Lists the models, or switches to one |
+| `WithEffortCommand` | `/effort [level]` | Lists the efforts that the model accepts, out of `off`, `low`, `medium` and `max`, or switches to one |
+| `WithCompactCommand` | `/compact` | Summarizes the older turns |
+| `WithClearCommand` | `/clear` | Starts a new conversation |
 | `WithMCP(mgr)` | `/mcp [on\|off] [name]` | Lists the MCP servers, or starts or stops one |
 | `WithSkills(coll)` | `/skills` | Lists the skills |
-| `WithSkillCommand(name, desc)` | `/name [text]` | Sends the input, as typed, to the agent |
+| `WithSkillCommand(name, desc)` | `/name [text]` | Sends the input to the agent as typed, and the agent loads the skill |
 
-`WithDefaultCommands` adds `/effort`, `/compact` and `/clear`. To add only one of them,
-use `WithEffortCommand`, `WithCompactCommand` or `WithClearCommand`. `WithModelCommand`
-takes the models that `/model` offers. It adds the agent's model first when the list does
-not have it. With only one MCP server registered, `/mcp on` and `/mcp off` need no
-server name.
+`WithDefaultCommands` adds `/effort`, `/compact` and `/clear` together. `WithModelCommand`
+also adds the agent's current model when your list does not have it. If only one MCP server is
+registered, `/mcp on` and `/mcp off` need no name.
 
-A skill command runs no code of its own. The agent gets the input as typed, for example
-`/git-release v1.2`, and loads the skill itself.
+Input that starts with `/` but names no command, such as a file path, goes to the agent as a
+normal message.
 
-To add your own command, implement `command.Command`:
+### Write your own
+
+A command is a type with three methods:
 
 ```go
 type pingCmd struct{}
@@ -164,36 +142,24 @@ func (pingCmd) Name() string { return "ping" }
 
 func (pingCmd) Help() string { return "Reply with pong" }
 
-func (pingCmd) Run(ctx command.Context, args string) {
+func (pingCmd) Run(ctx command.Context, args string) error {
 	ctx.Info("pong " + args)
+	return nil
 }
 ```
 
-```go
-core := chat.New("CHAT", agt, chat.WithCommand(pingCmd{}))
-```
+Register it with `chat.WithCommand(pingCmd{})`. A command with the name of an existing one
+replaces it, and that includes `/help` and `/exit`.
 
-`Help` returns only the description, and `/help` adds the name and aligns the columns.
-To show arguments in `/help`, also implement `command.Argumented`, and declare `Args` on
-the same receiver type that you register.
+Commands and turns share the queue, so a slow `Run` holds up everything behind it. Pass
+`ctx.Context()` to whatever it waits for, and then `Esc` can stop it. When `Run` returns an
+error, the chat shows `Error: …`, or `Cancelled.` if the user stopped the command.
 
-Through `command.Context`, a command can write to the transcript, reset the session,
-compact the context and get a cancellation context. If it needs anything else, pass it
-in when you create the command, as `/model`, `/effort`, `/mcp` and `/skills` do. `Run`
-holds up the queue until it returns, so pass `ctx.Context()` to everything it waits on
-to let `Esc` stop it.
+Besides `Info`, the context can start a new conversation and compact the current one. If your
+command needs anything else, give it to the command when you create it. To show arguments in
+`/help`, implement `command.Argumented` too.
 
-A command registered under an existing name replaces the earlier one, and that includes
-`/help` and `/exit`. Input that starts with `/` but names no command goes to the agent
-as a normal message.
-
-### `ui`
-
-```go
-if err := ui.Run(ctx, core); err != nil {
-	return err
-}
-```
+## Keys
 
 | Key | What it does |
 | --- | --- |
@@ -203,24 +169,16 @@ if err := ui.Run(ctx, core); err != nil {
 | `Esc` | Stops the running turn or command, and clears the queue |
 | `Ctrl+C` | Quits |
 
-The UI draws inline and keeps only a few rows at the bottom of the terminal. Finished
-lines go into the terminal's scrollback, so you select, copy and scroll them as usual.
-Those lines are never drawn again, which means earlier markdown keeps its old width
-after you resize the window.
+While the command list is open, `↑` and `↓` select a command, `Enter` runs it, `Tab` fills it
+in and `Esc` closes the list.
 
-Type `/` at the start of the input to see the matching commands, three at a time. `↑`
-and `↓` move the selection, `Enter` runs the selected command, `Tab` fills it in, and
-`Esc` closes the list.
+Lines that are already printed keep their width when you resize the window. The colors come
+from your terminal's theme, and ai-chat has no setting for them.
 
-The colors are ANSI color indexes, so your terminal's theme decides what they look like.
-The palette cannot be changed. Code blocks in replies use the 16 basic ANSI colors, and
-code inside bold text or a link loses the outer style.
+## Show something while your program starts
 
-`Run` installs itself as the core's observer, and it closes the core before it returns,
-which happens when the user quits or `ctx` is cancelled.
-
-To show progress before the chat opens, for example while your program starts, use a
-waiting line:
+Starting a few MCP servers can take some seconds. `StartWaiting` shows a spinner and a
+message until the chat is ready:
 
 ```go
 wait := ui.StartWaiting(ctx, "Starting the MCP servers…")
@@ -238,30 +196,60 @@ wait.Stop()
 return ui.Run(ctx, core)
 ```
 
-The line shows the same spinner as the thinking row, followed by your text, and
-`SetText` replaces the text. Text wider than the terminal is cut and ends with `…`. Do
-not put a newline in it: ai-chat does not remove escape sequences or control characters
-from this text.
+`Println` leaves a line above the spinner. `Stop` erases the spinner, so call it before you
+print anything else or call `Run`. Key presses are discarded in the meantime, except `Ctrl+C`,
+which interrupts your program as usual. When standard output is not a terminal there is no
+spinner, and `Println` writes to standard output.
 
-`Println` prints a line that stays above the spinner. After `Stop`, or when standard
-output is not a terminal, it writes to standard output instead. When standard output is
-not a terminal, the waiting line is not drawn at all.
+ai-chat prints the message as you give it, so use one line of text that you trust.
 
-`Stop` erases the line and returns once it is gone. You can call it more than once, and
-cancelling `ctx` has the same effect. Call it before you print anything else or call
-`Run`. While the line shows, key presses are discarded, except `Ctrl+C`, which erases
-the line and then interrupts your program as usual.
+## Run it without a terminal
+
+The `chat` package does not depend on the UI. A script or a test can send input and read the
+transcript:
+
+```go
+core := chat.New("CHAT", agt)
+defer core.Close()
+
+agt.StartSession(session)
+
+core.Submit("hello")
+core.Wait()
+
+lines, _ := core.Next(chat.Cursor{})
+for _, line := range lines {
+	fmt.Println(line.Text)
+}
+```
+
+`Next` returns the lines added since a cursor, and the zero `Cursor` is the start of the
+transcript. A program that runs for a long time can install an observer with `SetObserver`
+and read the new lines when something changes. `Close` cancels the running work and waits for
+it to stop.
+
+## Other options
+
+`WithSubagents(manager)` shows the row for the running sub-agent. It replaces the feedback of
+the sub-agent manager.
+
+`WithStatusFormatter` changes the status line, and `WithTelemetryFormatter` changes the line
+after each turn. To add to the default telemetry line, call `DefaultTelemetryFormatter` from
+your formatter.
+
+The full API of the three packages, `chat`, `command` and `ui`, is on
+[pkg.go.dev](https://pkg.go.dev/github.com/jjmrocha/ai-chat).
 
 ## Security
 
-ai-chat runs the MCP servers and skill scripts that you register, with your program's
-access to the whole filesystem. `/mcp` starts an MCP server's `Command` without a shell,
-and a skill's `skill_execute_file` tool runs the files in the skill folder. Both get a
-filtered environment, but they can still read credential files on disk. Take MCP commands
-and skill folders from your own configuration, never from untrusted input.
+ai-chat runs the MCP servers and skill scripts that you register, with your program's access
+to the filesystem. They get a filtered environment, but they can still read credential files
+on disk. Take MCP commands and skill folders from your own configuration, never from
+untrusted input.
 
-Model and tool output cannot change the clipboard, the window title or the target of a
-link, because the core removes escape sequences and control characters from it.
+Escape sequences and control characters are removed from model and tool output, so it cannot
+change the clipboard or the window title. A Markdown link in a reply is clickable and can
+point anywhere, so the UI also shows its URL.
 
 ## License
 

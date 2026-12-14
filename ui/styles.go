@@ -23,18 +23,17 @@ func fg(color string) lipgloss.Style {
 }
 
 func newStyles() styles {
-	p := defaultPalette
 	return styles{
-		headerName: fg(p.HeaderName).Bold(true),
-		user:       fg(p.User).Bold(true),
-		info:       fg(p.Info),
-		err:        fg(p.Error),
-		activity:   fg(p.Activity).Italic(true),
-		telemetry:  fg(p.Telemetry).Italic(true),
-		turnSep:    fg(p.TurnSep),
-		footer:     fg(p.Footer).Italic(true),
-		completion: fg(p.Footer),
-		selected:   fg(p.Selected).Bold(true),
+		headerName: fg(accentColor).Bold(true),
+		user:       fg(accentColor).Bold(true),
+		info:       fg(infoColor),
+		err:        fg(errorColor),
+		activity:   lipgloss.NewStyle().Italic(true),
+		telemetry:  lipgloss.NewStyle().Italic(true),
+		turnSep:    fg(mutedColor),
+		footer:     lipgloss.NewStyle().Italic(true),
+		completion: lipgloss.NewStyle(),
+		selected:   fg(infoColor).Bold(true),
 	}
 }
 
@@ -45,8 +44,8 @@ func inputStyles() textarea.Styles {
 		state.CursorLine = lipgloss.NewStyle()
 		state.Prompt = lipgloss.NewStyle()
 		state.Text = lipgloss.NewStyle()
-		state.Placeholder = fg(defaultPalette.TurnSep)
+		state.Placeholder = fg(mutedColor)
 	}
-	s.Cursor.Color = lipgloss.Color(defaultPalette.Info)
+	s.Cursor.Color = lipgloss.Color(infoColor)
 	return s
 }

@@ -282,7 +282,7 @@ func TestSecondEscCancelsTheRunningTurn(t *testing.T) {
 func TestArrowsMoveTheSelectionInsteadOfRecallingHistory(t *testing.T) {
 	// given
 	m := completionModel(t, &mockedChatCore{})
-	m.remember("older prompt")
+	m.history.add("older prompt")
 	m = typeText(m, "/")
 
 	// when
@@ -298,8 +298,8 @@ func TestArrowsMoveTheSelectionInsteadOfRecallingHistory(t *testing.T) {
 func TestRecalledSlashCommandKeepsWalkingHistory(t *testing.T) {
 	// given
 	m := completionModel(t, &mockedChatCore{})
-	m.remember("older prompt")
-	m.remember("/help")
+	m.history.add("older prompt")
+	m.history.add("/help")
 
 	// when
 	m = press(m, tea.KeyUp)
@@ -315,7 +315,7 @@ func TestRecalledSlashCommandKeepsWalkingHistory(t *testing.T) {
 func TestTypingAfterRecallReopensTheList(t *testing.T) {
 	// given
 	m := completionModel(t, &mockedChatCore{})
-	m.remember("/help")
+	m.history.add("/help")
 	m = press(m, tea.KeyUp)
 
 	// when
@@ -323,5 +323,19 @@ func TestTypingAfterRecallReopensTheList(t *testing.T) {
 
 	// then
 	assert.Equal(t, "/hel", result.input.Value())
+	assert.True(t, result.completer.open())
+}
+
+func TestTypingSlashRightAfterRunningACommandReopensTheList(t *testing.T) {
+	// given
+	core := &mockedChatCore{}
+	m := typeText(completionModel(t, core), "/")
+	core.busy.Store(true)
+	m = press(m, tea.KeyEnter)
+
+	// when
+	result := typeText(m, "/")
+
+	// then
 	assert.True(t, result.completer.open())
 }

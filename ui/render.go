@@ -24,7 +24,7 @@ func (m model) renderBlock(ln chat.Line) string {
 	case chat.Activity:
 		return m.renderActivity(ln)
 	case chat.Telemetry:
-		return s.turnSep.Render(m.printRule) + "\n" + s.telemetry.Render(ln.Text)
+		return s.turnSep.Render(m.rule()) + "\n" + s.telemetry.Render(ln.Text)
 	case chat.Reply:
 		return m.renderMarkdown(ln.Text)
 	default:
@@ -42,11 +42,7 @@ func (m model) renderActivity(ln chat.Line) string {
 }
 
 func (m model) renderMarkdown(s string) string {
-	if m.renderer == nil {
-		return s
-	}
-	// glamour measures a tab as zero columns, so its padding overflows the line
-	// once the terminal expands it; lipgloss spaces tabs the same way.
+	// glamour counts a tab as zero columns, so a line with tabs would be too wide.
 	s = strings.ReplaceAll(s, "\t", "    ")
 	out, err := m.renderer.Render(s)
 	if err != nil {

@@ -34,37 +34,22 @@ func (m *mockedEffortSwitcher) ChangeEffort(e llm.Effort) error {
 	return m.changeEffortFunc(e)
 }
 
-type stream int
-
-const (
-	infoStream stream = iota
-	errorStream
-)
-
-type printedLine struct {
-	kind stream
-	text string
-}
-
 type mockedContext struct {
 	ctx         context.Context
 	clearFunc   func() error
-	compactFunc func()
-	printed     []printedLine
+	compactFunc func() error
+	printed     []string
 }
 
-func (m *mockedContext) Compact() {
-	if m.compactFunc != nil {
-		m.compactFunc()
+func (m *mockedContext) Compact() error {
+	if m.compactFunc == nil {
+		return nil
 	}
+	return m.compactFunc()
 }
 
 func (m *mockedContext) Info(text string) {
-	m.printed = append(m.printed, printedLine{kind: infoStream, text: text})
-}
-
-func (m *mockedContext) Error(text string) {
-	m.printed = append(m.printed, printedLine{kind: errorStream, text: text})
+	m.printed = append(m.printed, text)
 }
 
 func (m *mockedContext) Context() context.Context {
@@ -141,9 +126,9 @@ type stubCommand struct {
 	help string
 }
 
-func (s stubCommand) Name() string        { return s.name }
-func (s stubCommand) Help() string        { return s.help }
-func (s stubCommand) Run(Context, string) {}
+func (s stubCommand) Name() string              { return s.name }
+func (s stubCommand) Help() string              { return s.help }
+func (s stubCommand) Run(Context, string) error { return nil }
 
 type argumentedStub struct {
 	stubCommand

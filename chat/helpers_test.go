@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jjmrocha/ai-chat/command"
 	"github.com/jjmrocha/ai-toolkit/agent"
 	"github.com/jjmrocha/ai-toolkit/llm"
 )
@@ -16,6 +17,11 @@ type mockedAgentBackend struct {
 	compactContextFunc func(ctx context.Context) error
 	resetSessionFunc   func() error
 	messages           []llm.Message
+	info               llm.ModelInfo
+	effort             llm.Effort
+
+	changing chan struct{}
+	release  chan struct{}
 
 	processed []string
 }
@@ -55,53 +61,77 @@ func (m *mockedAgentBackend) inputs() []string {
 	return append([]string(nil), m.processed...)
 }
 
-type mockedModelBackend struct {
-	mu              sync.Mutex
-	info            llm.ModelInfo
-	effort          llm.Effort
-	changeModelErr  error
-	changeEffortErr error
-
-	changing chan struct{}
-	release  chan struct{}
-}
-
-func (m *mockedModelBackend) ModelInfo() *llm.ModelInfo {
+func (m *mockedAgentBackend) ModelInfo() *llm.ModelInfo {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	info := m.info
 	return &info
 }
 
-func (m *mockedModelBackend) Effort() llm.Effort {
+func (m *mockedAgentBackend) Effort() llm.Effort {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.effort
 }
 
-func (m *mockedModelBackend) ChangeModel(_ context.Context, model string) (*llm.ModelInfo, error) {
+func (m *mockedAgentBackend) ChangeModel(ctx context.Context, model string) (*llm.ModelInfo, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.changing != nil {
 		m.changing <- struct{}{}
-		<-m.release
-	}
-	if m.changeModelErr != nil {
-		return nil, m.changeModelErr
+		select {
+		case <-m.release:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	}
 	m.info.Name = model
 	info := m.info
 	return &info, nil
 }
 
-func (m *mockedModelBackend) ChangeEffort(e llm.Effort) error {
+func (m *mockedAgentBackend) ChangeEffort(e llm.Effort) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.changeEffortErr != nil {
-		return m.changeEffortErr
-	}
 	m.effort = e
 	return nil
+}
+
+func blockedBackend() (backend *mockedAgentBackend, started <-chan bool, release chan struct{}) {
+	running := make(chan bool, 1)
+	release = make(chan struct{})
+	backend = &mockedAgentBackend{
+		processFunc: func(ctx context.Context, _ string) (*agent.Response, error) {
+			running <- true
+			<-release
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			return &agent.Response{Content: "reply"}, nil
+		},
+	}
+	return backend, running, release
+}
+
+type blockingCommand struct {
+	started chan bool
+	release chan struct{}
+}
+
+func newBlockingCommand() blockingCommand {
+	return blockingCommand{started: make(chan bool, 1), release: make(chan struct{})}
+}
+
+func (blockingCommand) Name() string { return "hold" }
+func (blockingCommand) Help() string { return "block" }
+func (b blockingCommand) Run(ctx command.Context, _ string) error {
+	b.started <- true
+	select {
+	case <-b.release:
+		return nil
+	case <-ctx.Context().Done():
+		return ctx.Context().Err()
+	}
 }
 
 type mockedObserver struct {
@@ -111,7 +141,7 @@ type mockedObserver struct {
 	quitFunc func()
 }
 
-func (m *mockedObserver) TranscriptChanged() {
+func (m *mockedObserver) Changed() {
 	m.mu.Lock()
 	m.changes++
 	m.mu.Unlock()
@@ -135,13 +165,7 @@ func (m *mockedObserver) quitCount() int {
 
 func newTestChat(t *testing.T, backend *mockedAgentBackend, opts ...Option) (*Chat, *mockedObserver) {
 	t.Helper()
-	return newTestChatWithModel(t, backend, &mockedModelBackend{}, opts...)
-}
-
-func newTestChatWithModel(t *testing.T, backend *mockedAgentBackend, model *mockedModelBackend, opts ...Option) (*Chat, *mockedObserver) {
-	t.Helper()
-	c := newChat("TEST", model, opts...)
-	c.agent = backend
+	c := newChat("TEST", backend, opts...)
 	c.now = newFakeClock().current
 	obs := &mockedObserver{}
 	c.SetObserver(obs)

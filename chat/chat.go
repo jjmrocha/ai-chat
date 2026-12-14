@@ -13,36 +13,30 @@ import (
 )
 
 type agentBackend interface {
+	command.ModelSwitcher
+	command.EffortSwitcher
+	Effort() llm.Effort
 	Process(ctx context.Context, input string) (*agent.Response, error)
 	CompactContext(ctx context.Context) error
 	ResetSession() error
 	Messages() []llm.Message
 }
 
-type modelBackend interface {
-	command.ModelSwitcher
-	command.EffortSwitcher
-	ModelInfo() *llm.ModelInfo
-	Effort() llm.Effort
-}
-
-// Chat is the headless conversation core. Create one with [New] and hand it to
-// a front-end such as ui.Run.
+// Chat is one conversation with an agent. Create it with [New] and show it with
+// ui.Run.
 //
-// All methods are safe for concurrent use.
+// All methods are safe for concurrent use. Commands must not call [Chat.Wait] or
+// [Chat.Close], because both wait for the running command.
 type Chat struct {
 	name  string
 	agent agentBackend
-	model modelBackend
 
 	commands     *treemap.Map[string, command.Command]
 	telemetryFmt TelemetryFormatter
 	statusFmt    StatusFormatter
 	now          func() time.Time
 
-	inbox   *inbox
-	agentMu sync.Mutex
-	work    sync.WaitGroup
+	inbox *inbox
 
 	mu             sync.Mutex
 	closed         bool
@@ -58,30 +52,25 @@ type Chat struct {
 	effort         llm.Effort
 }
 
-// New creates a Chat named name that drives ag, applying opts in order. ag
-// holds the model and the effort: /model and /effort switch them on ag, and
-// [Chat.StatusText] shows them.
+// New creates a Chat that drives ag and applies opts in order. The front-end
+// shows name in its title bar; name may be empty.
 //
-// The name appears in the front-end's title bar and may be empty. The /help and
-// /exit commands are always registered; every other command comes from an
-// option such as [WithDefaultCommands] or [WithCommand], and a later option may
-// replace an earlier one by registering the same name.
+// /help and /exit are always registered. Options such as [WithDefaultCommands]
+// and [WithCommand] add the other commands.
 //
-// New registers the Chat as ag's feedback receiver, so a given agent should
-// back only one Chat. Start the agent's session after New: the agent reports a
-// resumed conversation only to the feedback receiver installed when the
-// session starts, and only then does the Chat replay it into the transcript.
+// New replaces the [agent.Feedback] of ag, so use one agent per Chat. Call New
+// before you start the agent's session: otherwise a resumed conversation does not
+// appear in the transcript.
 func New(name string, ag *agent.Agent, opts ...Option) *Chat {
 	c := newChat(name, ag, opts...)
-	c.agent = ag
 	ag.SetFeedback(agentFeedback{c})
 	return c
 }
 
-func newChat(name string, model modelBackend, opts ...Option) *Chat {
+func newChat(name string, ag agentBackend, opts ...Option) *Chat {
 	c := &Chat{
 		name:         name,
-		model:        model,
+		agent:        ag,
 		commands:     treemap.New[string, command.Command](strings.Compare),
 		telemetryFmt: DefaultTelemetryFormatter,
 		statusFmt:    defaultStatusFormatter,
@@ -97,33 +86,28 @@ func newChat(name string, model modelBackend, opts ...Option) *Chat {
 	return c
 }
 
-// Close ends the session: it cancels the running turn or command, discards
-// queued input, silences the observer and waits for that work to return. The
-// transcript stays readable; [Chat.Submit] does nothing afterwards. Close is
-// safe to call more than once; ui.Run calls it for you when the user quits.
+// Close cancels the running turn or command, discards queued input, removes the
+// observer and waits for the work to stop. After Close, the transcript stays
+// readable and [Chat.Submit] does nothing. You can call Close more than once.
+// ui.Run calls it before it returns.
 func (c *Chat) Close() {
 	c.mu.Lock()
-	if c.closed {
-		c.mu.Unlock()
-		return
-	}
 	c.closed = true
 	c.observer = nil
 	c.mu.Unlock()
 
-	c.inbox.drop()
-	c.work.Wait()
+	c.inbox.cancelAll()
+	c.Wait()
 }
 
 func (c *Chat) register(cmd command.Command) {
 	c.commands.Put(cmd.Name(), cmd)
 }
 
-// Name returns the name given to [New], for a front-end to display.
+// Name returns the name given to [New].
 func (c *Chat) Name() string { return c.name }
 
-// Commands returns every registered command, sorted by name. It implements
-// [command.Registry] so /help can list them.
+// Commands returns every registered command, sorted by name.
 func (c *Chat) Commands() []command.Command {
 	return c.commands.ToList()
 }

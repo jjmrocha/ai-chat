@@ -8,12 +8,11 @@ import (
 )
 
 type inbox struct {
-	mu         sync.Mutex
-	busy       bool
-	idle       chan struct{}
-	items      *queue.Queue[string]
-	cancel     context.CancelCauseFunc
-	cancelling bool
+	mu     sync.Mutex
+	items  *queue.Queue[string]
+	idle   chan struct{}
+	ctx    context.Context
+	cancel context.CancelCauseFunc
 }
 
 func newInbox() *inbox {
@@ -25,58 +24,42 @@ func newInbox() *inbox {
 func (b *inbox) push(text string) (ctx context.Context, started bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.busy {
+	if b.busy() {
 		b.items.Enqueue(text)
 		return nil, false
 	}
-	b.busy = true
 	b.idle = make(chan struct{})
-	return b.arm(), true
+	b.arm()
+	return b.ctx, true
 }
 
 func (b *inbox) next() (string, context.Context, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.disarm()
+	b.cancel(nil)
 	text, ok := b.items.Dequeue()
 	if !ok {
-		b.busy = false
+		b.ctx = nil
 		close(b.idle)
 		return "", nil, false
 	}
-	return text, b.arm(), true
+	b.arm()
+	return text, b.ctx, true
 }
 
-func (b *inbox) arm() context.Context {
-	ctx, cancel := context.WithCancelCause(context.Background())
-	b.cancel = cancel
-	b.cancelling = false
-	return ctx
+func (b *inbox) arm() {
+	b.ctx, b.cancel = context.WithCancelCause(context.Background())
 }
 
-func (b *inbox) disarm() {
-	if b.cancel != nil {
-		b.cancel(nil)
-	}
-	b.cancel = nil
-	b.cancelling = false
-}
+func (b *inbox) busy() bool { return b.ctx != nil }
 
-func (b *inbox) drop() {
+func (b *inbox) cancelAll() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.items = queue.New[string]()
-	if b.cancel == nil || b.cancelling {
-		return
+	if b.busy() {
+		b.cancel(errCancelled)
 	}
-	b.cancelling = true
-	b.cancel(errCancelled)
-}
-
-func (b *inbox) running() bool {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.busy
 }
 
 func (b *inbox) drained() <-chan struct{} {
@@ -88,5 +71,5 @@ func (b *inbox) drained() <-chan struct{} {
 func (b *inbox) state() (busy, queued, cancelling bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.busy, !b.items.Empty(), b.cancelling
+	return b.busy(), !b.items.Empty(), b.busy() && cancelledByUser(b.ctx)
 }

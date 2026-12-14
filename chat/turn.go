@@ -1,41 +1,26 @@
 package chat
 
-import (
-	"context"
-
-	"github.com/jjmrocha/ai-toolkit/agent"
-)
+import "context"
 
 func (c *Chat) turn(ctx context.Context, text string) {
 	c.append(User, text)
 
 	resp, err := c.agent.Process(ctx, text)
-	c.closeToolCall(noToolResult)
+	if err != nil {
+		c.reportFailure(ctx, err)
+		return
+	}
 
-	c.recordTurn(resp, err)
-	c.reportTurn(ctx, resp, err)
-}
-
-func (c *Chat) recordTurn(resp *agent.Response, err error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if err == nil && resp != nil {
-		c.lastTokens = resp.Metadata.TotalTokens
+	c.append(Reply, resp.Content)
+	if line := c.telemetryFmt(resp.Metadata); line != "" {
+		c.append(Telemetry, line)
 	}
 }
 
-func (c *Chat) reportTurn(ctx context.Context, resp *agent.Response, err error) {
-	switch {
-	case err != nil && cancelledByUser(ctx):
+func (c *Chat) reportFailure(ctx context.Context, err error) {
+	if cancelledByUser(ctx) {
 		c.append(Info, "Cancelled.")
-	case err != nil:
-		c.append(Error, "Error: "+err.Error())
-	case resp != nil:
-		c.append(Reply, resp.Content)
-		if line := c.telemetryFmt(resp.Metadata); line != "" {
-			c.append(Telemetry, line)
-		}
-	default:
-		c.append(Error, "No response received.")
+		return
 	}
+	c.append(Error, "Error: "+err.Error())
 }

@@ -19,12 +19,11 @@ func TestMCPCommand(t *testing.T) {
 		})
 
 		// when
-		cmd.Run(ctx, "")
+		err := cmd.Run(ctx, "")
 
 		// then
-		if assert.Len(t, ctx.printed, 1) {
-			assert.Equal(t, "No MCP servers registered.", ctx.printed[0].text)
-		}
+		require.NoError(t, err)
+		assert.Equal(t, []string{"No MCP servers registered."}, ctx.printed)
 	})
 
 	t.Run("no args lists servers", func(t *testing.T) {
@@ -40,13 +39,11 @@ func TestMCPCommand(t *testing.T) {
 		})
 
 		// when
-		cmd.Run(ctx, "")
+		err := cmd.Run(ctx, "")
 
 		// then
-		if assert.Len(t, ctx.printed, 1) {
-			assert.Equal(t, infoStream, ctx.printed[0].kind)
-			assert.Equal(t, "MCP servers:\n  server-a: on\n  server-b: off", ctx.printed[0].text)
-		}
+		require.NoError(t, err)
+		assert.Equal(t, []string{"MCP servers:\n  server-a: on\n  server-b: off"}, ctx.printed)
 	})
 
 	t.Run("start server", func(t *testing.T) {
@@ -61,13 +58,12 @@ func TestMCPCommand(t *testing.T) {
 		})
 
 		// when
-		cmd.Run(ctx, "on my-server")
+		err := cmd.Run(ctx, "on my-server")
 
 		// then
 		assert.Equal(t, "my-server", started)
-		if assert.Len(t, ctx.printed, 1) {
-			assert.Equal(t, "MCP my-server started.", ctx.printed[0].text)
-		}
+		require.NoError(t, err)
+		assert.Equal(t, []string{"MCP my-server started."}, ctx.printed)
 	})
 
 	t.Run("stop server", func(t *testing.T) {
@@ -82,13 +78,12 @@ func TestMCPCommand(t *testing.T) {
 		})
 
 		// when
-		cmd.Run(ctx, "off my-server")
+		err := cmd.Run(ctx, "off my-server")
 
 		// then
 		assert.Equal(t, "my-server", stopped)
-		if assert.Len(t, ctx.printed, 1) {
-			assert.Equal(t, "MCP my-server stopped.", ctx.printed[0].text)
-		}
+		require.NoError(t, err)
+		assert.Equal(t, []string{"MCP my-server stopped."}, ctx.printed)
 	})
 
 	t.Run("action and name may be separated by any whitespace", func(t *testing.T) {
@@ -103,9 +98,10 @@ func TestMCPCommand(t *testing.T) {
 		})
 
 		// when
-		cmd.Run(ctx, "on\tmy-server")
+		err := cmd.Run(ctx, "on\tmy-server")
 
 		// then
+		require.NoError(t, err)
 		assert.Equal(t, "my-server", started)
 	})
 
@@ -124,9 +120,10 @@ func TestMCPCommand(t *testing.T) {
 		})
 
 		// when
-		cmd.Run(ctx, "on")
+		err := cmd.Run(ctx, "on")
 
 		// then
+		require.NoError(t, err)
 		assert.Equal(t, "sole-server", started)
 	})
 
@@ -138,13 +135,11 @@ func TestMCPCommand(t *testing.T) {
 		})
 
 		// when
-		cmd.Run(ctx, "on")
+		err := cmd.Run(ctx, "on")
 
 		// then
-		if assert.Len(t, ctx.printed, 1) {
-			assert.Equal(t, errorStream, ctx.printed[0].kind)
-			assert.Equal(t, "Specify an MCP name: /mcp on <name>", ctx.printed[0].text)
-		}
+		assert.EqualError(t, err, "specify an MCP name: /mcp on <name>")
+		assert.Empty(t, ctx.printed)
 	})
 
 	t.Run("start error prints error", func(t *testing.T) {
@@ -157,13 +152,11 @@ func TestMCPCommand(t *testing.T) {
 		})
 
 		// when
-		cmd.Run(ctx, "on my-server")
+		err := cmd.Run(ctx, "on my-server")
 
 		// then
-		if assert.Len(t, ctx.printed, 1) {
-			assert.Equal(t, errorStream, ctx.printed[0].kind)
-			assert.Equal(t, "Error: connection failed", ctx.printed[0].text)
-		}
+		assert.EqualError(t, err, "connection failed")
+		assert.Empty(t, ctx.printed)
 	})
 
 	t.Run("invalid action prints usage", func(t *testing.T) {
@@ -172,13 +165,11 @@ func TestMCPCommand(t *testing.T) {
 		cmd := MCP(&mockedMCPController{})
 
 		// when
-		cmd.Run(ctx, "restart my-server")
+		err := cmd.Run(ctx, "restart my-server")
 
 		// then
-		if assert.Len(t, ctx.printed, 1) {
-			assert.Equal(t, errorStream, ctx.printed[0].kind)
-			assert.Equal(t, "Usage: /mcp [on|off] [name]", ctx.printed[0].text)
-		}
+		assert.EqualError(t, err, "usage: /mcp [on|off] [name]")
+		assert.Empty(t, ctx.printed)
 	})
 }
 
@@ -196,9 +187,10 @@ func TestMCPStartRunsUnderTheCommandContextWithADeadline(t *testing.T) {
 	ctx := &mockedContext{ctx: context.WithValue(t.Context(), ctxKey{}, "cmd")}
 
 	// when
-	MCP(mgr).Run(ctx, "on srv")
+	err := MCP(mgr).Run(ctx, "on srv")
 
 	// then
+	require.NoError(t, err)
 	require.NotNil(t, got)
 	assert.Equal(t, "cmd", got.Value(ctxKey{}))
 	_, hasDeadline := got.Deadline()

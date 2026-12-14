@@ -25,18 +25,12 @@ type model struct {
 	spinner  spinner.Model
 	renderer *glamour.TermRenderer
 	width    int
-	height   int
 	ready    bool
 
 	cursor   chat.Cursor
-	thinking bool
 	printing bool
 	quitting bool
 	spinning bool
-
-	hrule     string
-	printRule string
-	titleBar  string
 
 	history   history
 	completer completer
@@ -59,7 +53,7 @@ func newInput() textarea.Model {
 	ti.DynamicHeight = true
 	ti.MinHeight = 1
 	ti.MaxHeight = maxInputLines
-	// Without a content limit, textarea also caps the input at MaxHeight lines.
+	// Without this, the textarea accepts at most MaxHeight lines.
 	ti.MaxContentHeight = math.MaxInt
 
 	ti.KeyMap.InsertNewline = key.NewBinding(
@@ -74,13 +68,13 @@ func newInput() textarea.Model {
 
 func newSpinner() spinner.Model {
 	sp := spinner.New(spinner.WithSpinner(spinner.Dot))
-	sp.Style = fg(defaultPalette.Info)
+	sp.Style = fg(infoColor)
 	return sp
 }
 
 func newRenderer(width int) *glamour.TermRenderer {
 	r, _ := glamour.NewTermRenderer(
-		glamour.WithStyles(markdownStyle(defaultPalette)),
+		glamour.WithStyles(markdownStyle()),
 		glamour.WithChromaFormatter("terminal16"),
 		glamour.WithWordWrap(width),
 	)
@@ -90,7 +84,7 @@ func newRenderer(width int) *glamour.TermRenderer {
 func (m model) Init() tea.Cmd { return textarea.Blink }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	tick := m.trackThinking()
+	tick := m.startSpinner()
 
 	next, cmd := m.update(msg)
 	if tick == nil {
@@ -102,7 +96,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
-		m.setSize(msg.Width, msg.Height)
+		m.setWidth(msg.Width)
 		return m.emit()
 
 	case refreshMsg:
@@ -131,20 +125,19 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
-func (m *model) setSize(width, height int) {
-	resized := width != m.width
-	m.width = width
-	m.height = height
-	if resized {
-		m.renderer = newRenderer(m.printWidth())
+func (m *model) setWidth(width int) {
+	if width != m.width {
+		m.renderer = newRenderer(width)
 	}
+	m.width = width
 	m.input.SetWidth(max(width-2, 0))
-	m.rebuildRules()
 	m.ready = true
 }
 
+func (m model) busy() bool { return m.core.Progress().Stage != chat.Idle }
+
 func (m *model) spin(tick spinner.TickMsg) tea.Cmd {
-	if !m.core.Busy() {
+	if !m.busy() {
 		m.spinning = false
 		return nil
 	}
@@ -162,7 +155,7 @@ func (m *model) handleKey(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		m.quitting = true
 		return tea.Quit, true
 	case "esc":
-		if m.core.Busy() {
+		if m.busy() {
 			m.core.Cancel()
 		}
 		return nil, true
@@ -178,18 +171,19 @@ func (m *model) handleKey(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 }
 
 func (m *model) submit(text string) {
-	m.input.Reset()
-	m.remember(text)
+	m.setInput("")
+	m.history.add(text)
 	m.core.Submit(text)
 }
 
-func (m *model) trackThinking() tea.Cmd {
-	if !m.core.Busy() {
-		m.thinking = false
-		return nil
-	}
-	m.thinking = true
-	if m.spinning {
+func (m *model) setInput(text string) {
+	m.input.SetValue(text)
+	m.input.CursorEnd()
+	m.completer.update(text)
+}
+
+func (m *model) startSpinner() tea.Cmd {
+	if m.spinning || !m.busy() {
 		return nil
 	}
 	m.spinning = true

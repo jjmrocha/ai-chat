@@ -2,54 +2,49 @@ package chat
 
 import "time"
 
-// Stage is what the core is busy with, as reported by [Chat.Progress].
+// Stage is what a [Chat] is doing.
 type Stage int
 
-// The stages a [Progress] may report.
+// The stages of a [Progress].
 const (
-	// Idle means no turn or command is running.
+	// Idle means that nothing is running.
 	Idle Stage = iota
 
-	// Thinking means an agent turn is waiting on the model.
+	// Thinking means that a turn is waiting for the model.
 	Thinking
 
-	// RunningTool means the agent is running a tool call.
+	// RunningTool means that the agent is running a tool.
 	RunningTool
 
-	// RunningCommand means a slash command is running.
+	// RunningCommand means that a slash command is running.
 	RunningCommand
 
-	// Cancelling means [Chat.Cancel] was called and the running turn or
-	// command has not returned yet.
+	// Cancelling means that the running turn or command was cancelled but has not
+	// stopped yet.
 	Cancelling
 )
 
-// Progress is one consistent snapshot of what the core is doing, for a
-// front-end's progress row. The zero value is an idle core with nothing queued.
+// Progress is a snapshot of what a [Chat] is doing. The zero value means idle.
 type Progress struct {
 	Stage Stage
 
-	// Detail describes the call for [RunningTool] and is the command as typed
-	// for [RunningCommand]. It is empty for every other stage.
+	// Detail is the tool call for [RunningTool] and the typed input for
+	// [RunningCommand]. It is empty for the other stages.
 	Detail string
 
-	// Elapsed is how long the current [Thinking], [RunningTool] or
-	// [RunningCommand] stage has run. Thinking starts again when a tool call
-	// returns and when the next queued input starts. It is zero for every
-	// other stage.
+	// Elapsed is the time since the current stage started. It is zero for [Idle]
+	// and [Cancelling].
 	Elapsed time.Duration
 
-	// Queued reports that input is waiting behind the running turn or command.
+	// Queued reports whether more input is waiting.
 	Queued bool
 
-	// Subagent describes the running sub-agent's work, for example
+	// Subagent describes the running sub-agent's work, such as
 	// "3 tools · 12.30K tokens". It is empty when no sub-agent is running.
 	Subagent string
 }
 
-// Progress reports what the core is doing right now. Cancelling takes
-// precedence over a tool call, and a tool call over a running command. It never
-// waits on the agent, so a front-end may call it on every frame.
+// Progress returns what the Chat is doing now. It never waits for the agent.
 func (c *Chat) Progress() Progress {
 	c.mu.Lock()
 	defer c.mu.Unlock()

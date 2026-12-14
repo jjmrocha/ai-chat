@@ -18,19 +18,19 @@ type commandContext struct {
 
 func (cc commandContext) Info(text string) { cc.c.append(Info, text) }
 
-func (cc commandContext) Error(text string) { cc.c.append(Error, text) }
-
 func (cc commandContext) Clear() error { return cc.c.clear() }
 
 func (cc commandContext) Context() context.Context { return cc.ctx }
 
 func (cc commandContext) Quit() { cc.c.quit() }
 
-func (cc commandContext) Compact() {
-	// The agent reports a failure through agentFeedback.ContextCompactionFailed.
-	if err := cc.c.agent.CompactContext(cc.ctx); err != nil && cancelledByUser(cc.ctx) {
-		cc.c.append(Info, "Cancelled.")
+func (cc commandContext) Compact() error {
+	err := cc.c.agent.CompactContext(cc.ctx)
+	if cancelledByUser(cc.ctx) {
+		return err
 	}
+	// agentFeedback.ContextCompactionFailed reports every other failure.
+	return nil
 }
 
 func (c *Chat) clear() error {

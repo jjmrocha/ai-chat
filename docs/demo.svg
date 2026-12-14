@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="746" height="686" viewBox="0 0 746 686" role="img" aria-labelledby="t">
+<title id="t">A chat built with ai-chat: the agent calls two tools, answers with highlighted Go code, and the list of slash commands is open</title>
+<rect width="746" height="686" rx="10" fill="#1d1f23"/>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',monospace" font-size="14">
+<text x="20.0" y="34" textLength="630.0" fill="#e5707a" font-weight="700">❯ What time is it, and in which time zone? Show the Go line that prints it.</text>
+<text x="20.0" y="72" textLength="134.4" fill="#d4d7dd" font-style="italic">● current_time()</text>
+<text x="36.8" y="91" textLength="176.4" fill="#d4d7dd" font-style="italic">⎿ 09:26:44.621 · &lt;1ms</text>
+<text x="20.0" y="129" textLength="109.2" fill="#d4d7dd" font-style="italic">● time_zone()</text>
+<text x="36.8" y="148" textLength="201.6" fill="#d4d7dd" font-style="italic">⎿ UTC (UTC+00:00) · &lt;1ms</text>
+<text x="36.8" y="186" textLength="159.6" fill="#d4d7dd">The current time is</text>
+<text x="204.8" y="186" textLength="100.8" fill="#d4d7dd" font-weight="700">09:26:44.621</text>
+<text x="314.0" y="186" textLength="50.4" fill="#d4d7dd">in the</text>
+<text x="372.8" y="186" textLength="126.0" fill="#d4d7dd" font-weight="700">UTC (UTC+00:00)</text>
+<text x="507.2" y="186" textLength="84.0" fill="#d4d7dd">time zone.</text>
+<text x="36.8" y="224" textLength="596.4" fill="#d4d7dd">Here is the Go code snippet that prints the current time and time zone:</text>
+<text x="53.6" y="262" textLength="58.8" fill="#e5707a">package</text>
+<text x="120.8" y="262" textLength="33.6" fill="#d4d7dd">main</text>
+<text x="53.6" y="300" textLength="50.4" fill="#e5707a">import</text>
+<text x="112.4" y="300" textLength="8.4" fill="#d4d7dd">(</text>
+<text x="87.2" y="319" textLength="42.0" fill="#5fb8c2">"fmt"</text>
+<text x="87.2" y="338" textLength="50.4" fill="#5fb8c2">"time"</text>
+<text x="53.6" y="357" textLength="8.4" fill="#d4d7dd">)</text>
+<text x="53.6" y="395" textLength="33.6" fill="#e5707a">func</text>
+<text x="95.6" y="395" textLength="67.2" fill="#d4d7dd">main() {</text>
+<text x="87.2" y="414" textLength="142.8" fill="#d4d7dd">now := time.Now()</text>
+<text x="87.2" y="433" textLength="92.4" fill="#d4d7dd">fmt.Printf(</text>
+<text x="179.6" y="433" textLength="168.0" fill="#5fb8c2">"Current Time: %s\n"</text>
+<text x="347.6" y="433" textLength="109.2" fill="#d4d7dd">, now.Format(</text>
+<text x="456.8" y="433" textLength="117.6" fill="#5fb8c2">"15:04:05.000"</text>
+<text x="574.4" y="433" textLength="16.8" fill="#d4d7dd">))</text>
+<text x="87.2" y="452" textLength="92.4" fill="#d4d7dd">fmt.Printf(</text>
+<text x="179.6" y="452" textLength="142.8" fill="#5fb8c2">"Time Zone: %s\n"</text>
+<text x="322.4" y="452" textLength="142.8" fill="#d4d7dd">, now.Location())</text>
+<text x="53.6" y="471" textLength="8.4" fill="#d4d7dd">}</text>
+<rect x="20.0" y="504" width="705.6" height="1" fill="#7d838f"/>
+<text x="28.4" y="528" textLength="554.4" fill="#d4d7dd" font-style="italic">2 tool calls · 5s llm · &lt;1ms tools · ↑561 (86% cached) ↓125 tokens</text>
+<text x="20.0" y="566" textLength="67.2" fill="#5fb8c2" font-weight="700">› /clear</text>
+<text x="120.8" y="566" textLength="151.2" fill="#5fb8c2" font-weight="700">Reset conversation</text>
+<text x="36.8" y="585" textLength="67.2" fill="#d4d7dd">/compact</text>
+<text x="120.8" y="585" textLength="201.6" fill="#d4d7dd">Force context compaction</text>
+<rect x="20.0" y="599" width="42.0" height="1" fill="#e5707a"/>
+<text x="70.4" y="604" textLength="33.6" fill="#e5707a" font-weight="700">CHAT</text>
+<rect x="112.4" y="599" width="613.2" height="1" fill="#e5707a"/>
+<text x="36.8" y="623" textLength="16.8" fill="#d4d7dd">/c</text>
+<rect x="20.0" y="637" width="705.6" height="1" fill="#e5707a"/>
+<text x="20.0" y="661" textLength="411.6" fill="#d4d7dd" font-style="italic">qwen-3.6:35b-64k (ollama) · ctx: 0% · tokens: 686</text>
+</g>
+</svg>

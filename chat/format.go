@@ -9,8 +9,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// roundsToMega is the smallest count that two decimals in K would show as
-// "1000.00K".
+// From this count up, the K format would round to "1000.00K".
 const roundsToMega = 999_995
 
 func formatTokens(tokens int) string {

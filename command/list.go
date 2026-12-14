@@ -18,7 +18,3 @@ func printList(ctx Context, header, empty string, items []string) {
 	}
 	ctx.Info(listText(header, items))
 }
-
-func printErr(ctx Context, err error) {
-	ctx.Error("Error: " + err.Error())
-}

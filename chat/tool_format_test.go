@@ -25,7 +25,7 @@ func TestFormatToolCall(t *testing.T) {
 		{
 			name:     "arguments are sorted by name",
 			tool:     "read",
-			args:     map[string]any{"path": "a.go", "limit": 10},
+			args:     map[string]any{"path": "a.go", "limit": 10.0},
 			expected: `read(limit=10, path="a.go")`,
 		},
 		{
@@ -33,6 +33,18 @@ func TestFormatToolCall(t *testing.T) {
 			tool:     "x",
 			args:     map[string]any{"v": nil},
 			expected: "x(v=null)",
+		},
+		{
+			name:     "large number is written in full",
+			tool:     "x",
+			args:     map[string]any{"v": 1000000.0},
+			expected: "x(v=1000000)",
+		},
+		{
+			name:     "fraction",
+			tool:     "x",
+			args:     map[string]any{"v": 0.5},
+			expected: "x(v=0.5)",
 		},
 		{
 			name:     "boolean value",
