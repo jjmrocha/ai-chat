@@ -38,7 +38,7 @@ func (effortCmd) Args() string {
 }
 
 func (c effortCmd) Run(ctx Context, args string) error {
-	levels := c.effort.ModelInfo().Capabilities.Efforts()
+	levels := c.effort.ModelInfo().Capabilities.Efforts
 	names := fn.Map(levels, func(e llm.Effort) string { return string(e) })
 
 	if args == "" {

@@ -71,7 +71,8 @@ func TestCancelledModelChangeReportsCancelledAndKeepsTheModel(t *testing.T) {
 
 func TestFailedCommandIsReportedAsAnError(t *testing.T) {
 	// given
-	c, _ := newTestChat(t, &mockedAgentBackend{}, WithEffortCommand())
+	backend := &mockedAgentBackend{info: llm.ModelInfo{Capabilities: llm.Capabilities{Efforts: []llm.Effort{llm.EffortOff}}}}
+	c, _ := newTestChat(t, backend, WithEffortCommand())
 
 	// when
 	c.Submit("/effort max")

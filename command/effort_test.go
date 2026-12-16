@@ -10,8 +10,8 @@ import (
 )
 
 var (
-	reasoningModel     = llm.ModelInfo{Capabilities: llm.Capabilities{Reasoning: true}}
-	alwaysReasonsModel = llm.ModelInfo{Capabilities: llm.Capabilities{Reasoning: true, ReasoningRequired: true}}
+	reasoningModel     = llm.ModelInfo{Capabilities: llm.Capabilities{Efforts: []llm.Effort{llm.EffortOff, llm.EffortLow, llm.EffortMedium, llm.EffortMax}}}
+	alwaysReasonsModel = llm.ModelInfo{Capabilities: llm.Capabilities{Efforts: []llm.Effort{llm.EffortLow, llm.EffortMedium, llm.EffortMax}}}
 )
 
 func TestEffortListsTheLevelsTheModelAccepts(t *testing.T) {
@@ -21,7 +21,7 @@ func TestEffortListsTheLevelsTheModelAccepts(t *testing.T) {
 		expected string
 	}{
 		{name: "model that can reason", model: reasoningModel, expected: "Effort levels:\n  off\n  low\n  medium\n  max"},
-		{name: "model that cannot reason", model: llm.ModelInfo{}, expected: "Effort levels:\n  off"},
+		{name: "model that cannot reason", model: llm.ModelInfo{Capabilities: llm.Capabilities{Efforts: []llm.Effort{llm.EffortOff}}}, expected: "Effort levels:\n  off"},
 		{name: "model that must reason", model: alwaysReasonsModel, expected: "Effort levels:\n  low\n  medium\n  max"},
 	}
 
