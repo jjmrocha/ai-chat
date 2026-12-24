@@ -377,6 +377,36 @@ func TestProgressRestartsThinkingTimeWhenTheToolReturns(t *testing.T) {
 	c.Wait()
 }
 
+func TestProgressFollowsTheOldestRunningToolCall(t *testing.T) {
+	// given
+	backend, started, release := blockedBackend()
+	c, _ := newTestChat(t, backend)
+	clock := newFakeClock()
+	c.now = clock.current
+	fb := agentFeedback{c}
+	c.Submit("hello")
+	<-started
+	fb.ToolCalled("call-1", "read", nil)
+	clock.advance(time.Second)
+	fb.ToolCalled("call-2", "subagent", nil)
+	clock.advance(2 * time.Second)
+
+	// when
+	whileBothRun := c.Progress()
+	fb.ToolReturned("call-1", "read", "ok", nil, 3*time.Second)
+	afterTheFirstReturned := c.Progress()
+	fb.ToolReturned("call-2", "subagent", "ok", nil, 2*time.Second)
+	clock.advance(time.Second)
+	afterBothReturned := c.Progress()
+
+	// then
+	assert.Equal(t, Progress{Stage: RunningTool, Detail: "read()", Elapsed: 3 * time.Second}, whileBothRun)
+	assert.Equal(t, Progress{Stage: RunningTool, Detail: "subagent()", Elapsed: 2 * time.Second}, afterTheFirstReturned)
+	assert.Equal(t, Progress{Stage: Thinking, Elapsed: time.Second}, afterBothReturned)
+	close(release)
+	c.Wait()
+}
+
 func TestProgressReportsHowLongTheCommandHasRun(t *testing.T) {
 	// given
 	hold := newBlockingCommand()

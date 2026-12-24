@@ -11,17 +11,29 @@ import (
 
 var _ agent.Feedback = agentFeedback{}
 
+type toolCall struct {
+	id    string
+	text  string
+	start time.Time
+}
+
 type agentFeedback struct{ c *Chat }
 
-func (f agentFeedback) ToolCalled(_, name string, args map[string]any) {
+func (f agentFeedback) ToolCalled(callID, name string, args map[string]any) {
+	text := sanitize(formatToolCall(name, args))
 	f.c.mutate(func() {
-		f.c.pendingTool = sanitize(formatToolCall(name, args))
-		f.c.stageStart = f.c.now()
+		call := toolCall{id: callID, text: text, start: f.c.now()}
+		f.c.runningTools = append(f.c.runningTools, call)
 	})
 }
 
-func (f agentFeedback) ToolReturned(_, _ string, result string, err error, elapsed time.Duration) {
-	f.c.closeToolCall(formatToolResult(result, err, elapsed))
+func (f agentFeedback) ToolReturned(callID, _ string, result string, err error, elapsed time.Duration) {
+	call, ok := f.c.removeToolCall(callID)
+	if !ok {
+		return
+	}
+
+	f.c.appendLine(Line{Kind: Activity, Text: call.text, Detail: formatToolResult(result, err, elapsed)})
 }
 
 func (f agentFeedback) InterimTextReceived(content string) {
@@ -60,20 +72,20 @@ func (f agentFeedback) SessionResumed(sessionID string) {
 
 func (f agentFeedback) SessionClosed() {}
 
-func (c *Chat) closeToolCall(response string) {
+func (c *Chat) removeToolCall(callID string) (toolCall, bool) {
 	c.mu.Lock()
-	request := c.pendingTool
-	c.pendingTool = ""
-	if request != "" {
-		c.stageStart = c.now()
-	}
-	c.mu.Unlock()
+	defer c.mu.Unlock()
 
-	if request == "" {
-		return
+	i := slices.IndexFunc(c.runningTools, func(call toolCall) bool { return call.id == callID })
+	if i < 0 {
+		return toolCall{}, false
 	}
 
-	c.appendLine(Line{Kind: Activity, Text: request, Detail: response})
+	call := c.runningTools[i]
+	c.runningTools = slices.Delete(c.runningTools, i, i+1)
+	c.stageStart = c.now()
+
+	return call, true
 }
 
 func (c *Chat) setTokens(totalTokens int) {

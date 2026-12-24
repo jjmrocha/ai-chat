@@ -43,7 +43,7 @@ type Chat struct {
 	transcript     []Line
 	epoch          uint64
 	observer       Observer
-	pendingTool    string
+	runningTools   []toolCall
 	pendingCommand string
 	stageStart     time.Time
 	subagents      subagentRuns

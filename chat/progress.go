@@ -50,8 +50,9 @@ func (c *Chat) Progress() Progress {
 	switch {
 	case cancelling:
 		p.Stage = Cancelling
-	case c.pendingTool != "":
-		p.Stage, p.Detail, p.Elapsed = RunningTool, c.pendingTool, c.stageElapsed()
+	case len(c.runningTools) > 0:
+		oldest := c.runningTools[0]
+		p.Stage, p.Detail, p.Elapsed = RunningTool, oldest.text, c.now().Sub(oldest.start)
 	case c.pendingCommand != "":
 		p.Stage, p.Detail, p.Elapsed = RunningCommand, c.pendingCommand, c.stageElapsed()
 	case busy:
