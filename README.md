@@ -22,8 +22,8 @@ hold the input, the status line and, while the agent works, the name of the runn
 how long it has taken. When several tools run at the same time, they show how many.
 
 You can write the next message before the agent finishes the current one. It waits in a
-queue, and `Esc` stops the running turn and clears that queue. When the agent hands work to
-sub-agents, the status line shows how many are running and how many tokens they use.
+queue, and `Esc` stops the running turn and clears that queue. In a program with sub-agents,
+the status line shows how many are running and how many tokens they use.
 
 Type `/` and the matching commands appear above the input, as in the picture.
 
@@ -229,8 +229,9 @@ it to stop.
 
 ## Other options
 
-`WithSubagents(manager)` shows the running sub-agents in the status line. It replaces the
-feedback of the sub-agent manager.
+`WithSubagents(manager)` shows the number of running sub-agents in the status line, also when
+it is zero. While they run, it shows their tokens too. It replaces the feedback of the
+sub-agent manager.
 
 `WithStatusFormatter` changes the status line, and `WithTelemetryFormatter` changes the line
 after each turn. To add to the default telemetry line, call `DefaultTelemetryFormatter` from

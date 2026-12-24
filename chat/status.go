@@ -13,8 +13,8 @@ import (
 //
 // Subagents describes the running sub-agents, such as
 // "sub-agents: 2 (90.12K tokens)". Its tokens are the sum of the last model
-// request of each one. It is empty when none is running, or without
-// [WithSubagents].
+// request of each one. It is "sub-agents: 0" when none is running, and empty
+// without [WithSubagents].
 type StatusInfo struct {
 	Model          string
 	Provider       llm.Provider

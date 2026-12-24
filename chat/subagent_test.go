@@ -123,7 +123,7 @@ func TestWithSubagentsShowsTheRunInProgress(t *testing.T) {
 		"sub-agents: 1",
 		"sub-agents: 1 (15 tokens)",
 		"sub-agents: 1 (30 tokens)",
-		"",
+		"sub-agents: 0",
 	}
 	assert.Equal(t, expected, recorder.recorded())
 }
@@ -138,7 +138,7 @@ func TestWithSubagentsRemovesARunThatFails(t *testing.T) {
 
 	// then
 	require.Error(t, err)
-	assert.Empty(t, c.status().Subagents)
+	assert.Equal(t, "sub-agents: 0", c.status().Subagents)
 }
 
 func TestWithSubagentsFollowsRunsInParallel(t *testing.T) {
@@ -161,6 +161,14 @@ func TestWithSubagentsFollowsRunsInParallel(t *testing.T) {
 
 	// then
 	assert.Len(t, recorder.recorded(), 3*runs)
+	assert.Equal(t, "sub-agents: 0", c.status().Subagents)
+}
+
+func TestStatusHasNoSubagentsWithoutWithSubagents(t *testing.T) {
+	// when
+	c, _ := newTestChat(t, &mockedAgentBackend{})
+
+	// then
 	assert.Empty(t, c.status().Subagents)
 }
 
@@ -181,7 +189,7 @@ func TestStatusShowsTheRunningSubagents(t *testing.T) {
 		{
 			name:     "no run",
 			events:   func(subagentFeedback) {},
-			expected: "",
+			expected: "sub-agents: 0",
 		},
 		{
 			name: "a run without a reply has no tokens",
@@ -237,14 +245,14 @@ func TestStatusShowsTheRunningSubagents(t *testing.T) {
 				fb.SubagentFinished("run-2", "explore", errors.New("boom"))
 				fb.SubagentFinished("run-1", "reviewer", nil)
 			},
-			expected: "",
+			expected: "sub-agents: 0",
 		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
-			c, _ := newTestChat(t, &mockedAgentBackend{})
+			c, _ := newTestChat(t, &mockedAgentBackend{}, WithSubagents(subagent.NewManager()))
 
 			// when
 			tc.events(subagentFeedback{c})
@@ -268,7 +276,7 @@ func TestSubagentEventsNotifyTheObserver(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
-			c, obs := newTestChat(t, &mockedAgentBackend{})
+			c, obs := newTestChat(t, &mockedAgentBackend{}, WithSubagents(subagent.NewManager()))
 
 			// when
 			tc.event(subagentFeedback{c})

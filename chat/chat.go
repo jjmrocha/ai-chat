@@ -76,7 +76,6 @@ func newChat(name string, ag agentBackend, opts ...Option) *Chat {
 		statusFmt:    defaultStatusFormatter,
 		now:          time.Now,
 		inbox:        newInbox(),
-		subagents:    make(subagentRuns),
 	}
 	c.refreshModel()
 	c.register(command.Help(c))

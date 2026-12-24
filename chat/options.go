@@ -63,14 +63,16 @@ func WithSkillCommand(name, description string) Option {
 	return WithCommand(skillCommand{name: name, description: description})
 }
 
-// WithSubagents shows the running sub-agents of mgr in the status line. It
-// replaces the [subagent.Feedback] of mgr. A nil mgr does nothing. A formatter set
-// with [WithStatusFormatter] gets them in [StatusInfo].Subagents.
+// WithSubagents shows in the status line how many sub-agents of mgr are running,
+// also when none is. It replaces the [subagent.Feedback] of mgr. A nil mgr does
+// nothing. A formatter set with [WithStatusFormatter] gets the text in
+// [StatusInfo].Subagents.
 func WithSubagents(mgr *subagent.Manager) Option {
 	return func(c *Chat) {
 		if mgr == nil {
 			return
 		}
+		c.subagents = make(subagentRuns)
 		mgr.SetFeedback(subagentFeedback{c})
 	}
 }

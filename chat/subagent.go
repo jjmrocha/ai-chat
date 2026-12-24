@@ -13,7 +13,7 @@ var _ subagent.Feedback = subagentFeedback{}
 type subagentRuns map[string]int
 
 func (r subagentRuns) text() string {
-	if len(r) == 0 {
+	if r == nil {
 		return ""
 	}
 
