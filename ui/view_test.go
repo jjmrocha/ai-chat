@@ -81,8 +81,13 @@ func TestThinkingLineShowsTheStageAndHowLongItHasRun(t *testing.T) {
 		},
 		{
 			name:     "tool",
-			progress: chat.Progress{Stage: chat.RunningTool, Detail: "read(a.go)", Elapsed: 2 * time.Second},
+			progress: chat.Progress{Stage: chat.RunningTool, Detail: "read(a.go)", ToolCalls: 1, Elapsed: 2 * time.Second},
 			expected: "read(a.go) · 2s",
+		},
+		{
+			name:     "several tools",
+			progress: chat.Progress{Stage: chat.RunningTool, Detail: "read(a.go)", ToolCalls: 2, Elapsed: 130 * time.Second},
+			expected: "Running 2 tool requests in parallel · 2m10s",
 		},
 		{
 			name:     "command",
@@ -124,8 +129,13 @@ func TestThinkingLineStaysOnOneRow(t *testing.T) {
 		},
 		{
 			name:     "long tool call is cut so the elapsed time stays visible",
-			progress: chat.Progress{Stage: chat.RunningTool, Detail: `read(path="` + strings.Repeat("a", 80) + `")`, Elapsed: 2 * time.Second},
+			progress: chat.Progress{Stage: chat.RunningTool, Detail: `read(path="` + strings.Repeat("a", 80) + `")`, ToolCalls: 1, Elapsed: 2 * time.Second},
 			expected: "… · 2s",
+		},
+		{
+			name:     "several tools are cut so the elapsed time stays visible",
+			progress: chat.Progress{Stage: chat.RunningTool, Detail: "read(a.go)", ToolCalls: 12, Elapsed: 130 * time.Second},
+			expected: "… · 2m10s",
 		},
 	}
 
@@ -293,7 +303,7 @@ func TestCompletionRowsAreTruncatedToTheTerminalWidth(t *testing.T) {
 func TestLiveRegionKeepsThreeRowsWhileAToolRuns(t *testing.T) {
 	// given
 	core := &mockedChatCore{progressFunc: func() chat.Progress {
-		return chat.Progress{Stage: chat.RunningTool, Detail: `subagent(agent="explore")`}
+		return chat.Progress{Stage: chat.RunningTool, Detail: `subagent(agent="explore")`, ToolCalls: 1}
 	}}
 	m := completionModel(t, core)
 	next, _ := m.Update(refreshMsg{})

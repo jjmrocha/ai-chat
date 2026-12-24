@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strconv"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -75,12 +76,19 @@ func thinkingLabel(p chat.Progress, width int) string {
 	case chat.Cancelling:
 		return "Cancelling…"
 	case chat.RunningTool:
-		return fitBefore(oneLine(p.Detail), " · "+elapsed, width)
+		return fitBefore(toolLabel(p), " · "+elapsed, width)
 	case chat.RunningCommand:
 		return fitBefore("Waiting for "+oneLine(p.Detail), " · "+elapsed, width)
 	default:
 		return "Thinking for " + elapsed
 	}
+}
+
+func toolLabel(p chat.Progress) string {
+	if p.ToolCalls > 1 {
+		return "Running " + strconv.Itoa(p.ToolCalls) + " tool requests in parallel"
+	}
+	return oneLine(p.Detail)
 }
 
 func oneLine(s string) string {

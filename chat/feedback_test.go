@@ -152,7 +152,7 @@ func TestPendingToolIsClearedAfterReturn(t *testing.T) {
 	backend := &mockedAgentBackend{}
 	c, _ := newTestChat(t, backend)
 	agentFeedback{c}.ToolCalled("call-1", "read", nil)
-	require.Equal(t, Progress{Stage: RunningTool, Detail: "read()"}, c.Progress())
+	require.Equal(t, Progress{Stage: RunningTool, Detail: "read()", ToolCalls: 1}, c.Progress())
 
 	// when
 	agentFeedback{c}.ToolReturned("call-1", "read", "ok", nil, time.Millisecond)

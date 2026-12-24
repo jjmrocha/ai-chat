@@ -282,7 +282,7 @@ func TestProgressReportsTheToolInFlightOverTheRunningCommand(t *testing.T) {
 	agentFeedback{c}.ToolCalled("call-1", "read", nil)
 
 	// then
-	assert.Equal(t, Progress{Stage: RunningTool, Detail: "read()"}, c.Progress())
+	assert.Equal(t, Progress{Stage: RunningTool, Detail: "read()", ToolCalls: 1}, c.Progress())
 	close(hold.release)
 	c.Wait()
 }
@@ -350,7 +350,7 @@ func TestProgressReportsHowLongTheToolHasRunNotTheTurn(t *testing.T) {
 	result := c.Progress()
 
 	// then
-	assert.Equal(t, Progress{Stage: RunningTool, Detail: "read()", Elapsed: 2 * time.Second}, result)
+	assert.Equal(t, Progress{Stage: RunningTool, Detail: "read()", ToolCalls: 1, Elapsed: 2 * time.Second}, result)
 	close(release)
 	c.Wait()
 }
@@ -400,8 +400,8 @@ func TestProgressFollowsTheOldestRunningToolCall(t *testing.T) {
 	afterBothReturned := c.Progress()
 
 	// then
-	assert.Equal(t, Progress{Stage: RunningTool, Detail: "read()", Elapsed: 3 * time.Second}, whileBothRun)
-	assert.Equal(t, Progress{Stage: RunningTool, Detail: "subagent()", Elapsed: 2 * time.Second}, afterTheFirstReturned)
+	assert.Equal(t, Progress{Stage: RunningTool, Detail: "read()", ToolCalls: 2, Elapsed: 3 * time.Second}, whileBothRun)
+	assert.Equal(t, Progress{Stage: RunningTool, Detail: "subagent()", ToolCalls: 1, Elapsed: 2 * time.Second}, afterTheFirstReturned)
 	assert.Equal(t, Progress{Stage: Thinking, Elapsed: time.Second}, afterBothReturned)
 	close(release)
 	c.Wait()

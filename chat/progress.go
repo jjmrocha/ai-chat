@@ -13,7 +13,7 @@ const (
 	// Thinking means that a turn is waiting for the model.
 	Thinking
 
-	// RunningTool means that the agent is running a tool.
+	// RunningTool means that the agent is running one or more tools.
 	RunningTool
 
 	// RunningCommand means that a slash command is running.
@@ -29,11 +29,16 @@ type Progress struct {
 	Stage Stage
 
 	// Detail is the tool call for [RunningTool] and the typed input for
-	// [RunningCommand]. It is empty for the other stages.
+	// [RunningCommand]. It is empty for the other stages. When several tool calls
+	// are running, it is the oldest one.
 	Detail string
 
-	// Elapsed is the time since the current stage started. It is zero for [Idle]
-	// and [Cancelling].
+	// ToolCalls is the number of running tool calls. It is at least 1 for
+	// [RunningTool] and zero for the other stages.
+	ToolCalls int
+
+	// Elapsed is the time since the current stage started, or since the tool call
+	// in Detail started. It is zero for [Idle] and [Cancelling].
 	Elapsed time.Duration
 
 	// Queued reports whether more input is waiting.
@@ -53,6 +58,7 @@ func (c *Chat) Progress() Progress {
 	case len(c.runningTools) > 0:
 		oldest := c.runningTools[0]
 		p.Stage, p.Detail, p.Elapsed = RunningTool, oldest.text, c.now().Sub(oldest.start)
+		p.ToolCalls = len(c.runningTools)
 	case c.pendingCommand != "":
 		p.Stage, p.Detail, p.Elapsed = RunningCommand, c.pendingCommand, c.stageElapsed()
 	case busy:

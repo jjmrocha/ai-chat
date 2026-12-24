@@ -19,7 +19,7 @@ still at v0, so a new release can change the API.
 The conversation is printed into the terminal like the output of any other program, so you
 scroll, search and copy it the way you always do. Only the last few rows are redrawn. They
 hold the input, the status line and, while the agent works, the name of the running tool and
-how long it has taken.
+how long it has taken. When several tools run at the same time, they show how many.
 
 You can write the next message before the agent finishes the current one. It waits in a
 queue, and `Esc` stops the running turn and clears that queue. When the agent hands work to
