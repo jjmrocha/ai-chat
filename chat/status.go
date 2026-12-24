@@ -10,32 +10,40 @@ import (
 // StatusInfo is the input of a [StatusFormatter]. Tokens counts the prompt and
 // the reply of the last model request. ContextPercent is the percentage of the
 // context window that they use, or zero when the window size is unknown.
+//
+// Subagents describes the running sub-agents, such as
+// "sub-agents: 2 (90.12K tokens)". Its tokens are the sum of the last model
+// request of each one. It is empty when none is running, or without
+// [WithSubagents].
 type StatusInfo struct {
 	Model          string
 	Provider       llm.Provider
 	Effort         llm.Effort
 	ContextPercent float64
 	Tokens         int
+	Subagents      string
 }
 
 // StatusFormatter returns the text of the status line. See [WithStatusFormatter].
 type StatusFormatter func(StatusInfo) string
 
 // StatusText returns the status line: by default the model, the effort, the
-// context use and the token count. It never waits for the agent, even while
-// /model runs.
+// context use, the token count and the running sub-agents. It never waits for the
+// agent, even while /model runs.
 func (c *Chat) StatusText() string { return c.statusFmt(c.status()) }
 
 func (c *Chat) status() StatusInfo {
 	c.mu.Lock()
 	mi, effort, tokens := c.modelInfo, c.effort, c.lastTokens
+	subagents := c.subagents.text()
 	c.mu.Unlock()
 
 	info := StatusInfo{
-		Model:    mi.Name,
-		Provider: mi.Provider,
-		Effort:   effort,
-		Tokens:   tokens,
+		Model:     mi.Name,
+		Provider:  mi.Provider,
+		Effort:    effort,
+		Tokens:    tokens,
+		Subagents: subagents,
 	}
 	if mi.ContextSize > 0 {
 		info.ContextPercent = float64(tokens) * 100 / float64(mi.ContextSize)
@@ -63,5 +71,8 @@ func defaultStatusFormatter(info StatusInfo) string {
 	}
 	parts = append(parts, fmt.Sprintf("ctx: %.0f%%", info.ContextPercent))
 	parts = append(parts, fmt.Sprintf("tokens: %s", formatTokens(info.Tokens)))
+	if info.Subagents != "" {
+		parts = append(parts, info.Subagents)
+	}
 	return strings.Join(parts, " · ")
 }

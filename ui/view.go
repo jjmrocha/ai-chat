@@ -32,7 +32,7 @@ func (m model) View() tea.View {
 }
 
 func (m model) liveRegion(p chat.Progress) string {
-	top := "\n" + m.thinkingLine(p) + "\n" + m.subagentLine(p)
+	top := "\n" + m.thinkingLine(p) + "\n"
 	if m.completer.open() {
 		top = m.completionView()
 	}
@@ -93,14 +93,6 @@ func oneLine(s string) string {
 
 func fitBefore(text, suffix string, width int) string {
 	return ansi.Truncate(text, max(width-ansi.StringWidth(suffix), 0), "…") + suffix
-}
-
-func (m model) subagentLine(p chat.Progress) string {
-	if p.Subagent == "" {
-		return ""
-	}
-	indent := strings.Repeat(" ", lipgloss.Width(m.spinner.View())+1)
-	return ansi.Truncate(m.styles.footer.Render(indent+p.Subagent), m.width, "…")
 }
 
 func placeholder(p chat.Progress) string {

@@ -38,10 +38,6 @@ type Progress struct {
 
 	// Queued reports whether more input is waiting.
 	Queued bool
-
-	// Subagent describes the running sub-agent's work, such as
-	// "3 tools · 12.30K tokens". It is empty when no sub-agent is running.
-	Subagent string
 }
 
 // Progress returns what the Chat is doing now. It never waits for the agent.
@@ -50,7 +46,7 @@ func (c *Chat) Progress() Progress {
 	defer c.mu.Unlock()
 
 	busy, queued, cancelling := c.inbox.state()
-	p := Progress{Queued: queued, Subagent: c.subagent.text()}
+	p := Progress{Queued: queued}
 	switch {
 	case cancelling:
 		p.Stage = Cancelling

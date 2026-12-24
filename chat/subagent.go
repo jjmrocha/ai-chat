@@ -1,44 +1,46 @@
 package chat
 
-import "github.com/jjmrocha/ai-toolkit/subagent"
+import (
+	"maps"
+	"strconv"
+
+	"github.com/jjmrocha/ai-toolkit/subagent"
+	"github.com/jjmrocha/go-algo/fn"
+)
 
 var _ subagent.Feedback = subagentFeedback{}
 
-type subagentState struct {
-	running bool
-	tools   int
-	tokens  int
-	cached  int
-}
+type subagentRuns map[string]int
 
-func (s subagentState) text() string {
-	if !s.running {
+func (r subagentRuns) text() string {
+	if len(r) == 0 {
 		return ""
 	}
-	text := plural(s.tools, "tool") + " · " + formatTokens(s.tokens) + " tokens"
-	if s.cached > 0 {
-		text += " (" + formatTokens(s.cached) + " cached)"
+
+	text := "sub-agents: " + strconv.Itoa(len(r))
+	if tokens := r.tokens(); tokens > 0 {
+		text += " (" + formatTokens(tokens) + " tokens)"
 	}
+
 	return text
+}
+
+func (r subagentRuns) tokens() int {
+	return fn.FoldSeq(maps.Values(r), 0, func(sum, tokens int) int { return sum + tokens })
 }
 
 type subagentFeedback struct{ c *Chat }
 
-func (f subagentFeedback) SubagentStarted(_ string) {
-	f.c.mutate(func() { f.c.subagent = subagentState{running: true} })
+func (f subagentFeedback) SubagentStarted(sessionID, _ string) {
+	f.c.mutate(func() { f.c.subagents[sessionID] = 0 })
 }
 
-func (f subagentFeedback) SubagentFinished(_ string, _ error) {
-	f.c.mutate(func() { f.c.subagent = subagentState{} })
+func (f subagentFeedback) SubagentFinished(sessionID, _ string, _ error) {
+	f.c.mutate(func() { delete(f.c.subagents, sessionID) })
 }
 
-func (f subagentFeedback) ToolCalled(_ string, _ string) {
-	f.c.mutate(func() { f.c.subagent.tools++ })
-}
+func (f subagentFeedback) ToolCalled(_, _, _ string) {}
 
-func (f subagentFeedback) TokensUsed(_ string, totalTokens, cacheReadTokens int) {
-	f.c.mutate(func() {
-		f.c.subagent.tokens = totalTokens
-		f.c.subagent.cached = cacheReadTokens
-	})
+func (f subagentFeedback) TokensUsed(sessionID, _ string, totalTokens, _ int) {
+	f.c.mutate(func() { f.c.subagents[sessionID] = totalTokens })
 }

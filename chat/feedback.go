@@ -13,14 +13,14 @@ var _ agent.Feedback = agentFeedback{}
 
 type agentFeedback struct{ c *Chat }
 
-func (f agentFeedback) ToolCalled(name string, args map[string]any) {
+func (f agentFeedback) ToolCalled(_, name string, args map[string]any) {
 	f.c.mutate(func() {
 		f.c.pendingTool = sanitize(formatToolCall(name, args))
 		f.c.stageStart = f.c.now()
 	})
 }
 
-func (f agentFeedback) ToolReturned(_ string, result string, err error, elapsed time.Duration) {
+func (f agentFeedback) ToolReturned(_, _ string, result string, err error, elapsed time.Duration) {
 	f.c.closeToolCall(formatToolResult(result, err, elapsed))
 }
 

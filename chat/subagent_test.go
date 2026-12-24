@@ -75,29 +75,33 @@ func newEchoToolBox(t *testing.T) *tools.ToolBox {
 
 func newSubagentManager(t *testing.T, replies ...string) *subagent.Manager {
 	t.Helper()
-	child, err := agent.New(t.Context(), agent.Config{Model: "test"}, newModelServer(t, replies...))
-	require.NoError(t, err)
 	manager := subagent.NewManager()
-	require.NoError(t, manager.Register(subagent.Config{Name: "explore", Agent: child, ToolBox: newEchoToolBox(t)}))
+	err := manager.Register(subagent.Config{
+		Name:    "explore",
+		LLM:     newModelServer(t, replies...),
+		Agent:   agent.Config{Model: "test"},
+		ToolBox: newEchoToolBox(t),
+	})
+	require.NoError(t, err)
 	return manager
 }
 
-type progressRecorder struct {
+type statusRecorder struct {
 	mu    sync.Mutex
 	core  *Chat
 	texts []string
 }
 
-func (r *progressRecorder) Changed() {
-	text := r.core.Progress().Subagent
+func (r *statusRecorder) Changed() {
+	text := r.core.status().Subagents
 	r.mu.Lock()
 	r.texts = append(r.texts, text)
 	r.mu.Unlock()
 }
 
-func (r *progressRecorder) Quit() {}
+func (r *statusRecorder) Quit() {}
 
-func (r *progressRecorder) recorded() []string {
+func (r *statusRecorder) recorded() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return slices.Clone(r.texts)
@@ -107,7 +111,7 @@ func TestWithSubagentsShowsTheRunInProgress(t *testing.T) {
 	// given
 	manager := newSubagentManager(t, toolCallReply, answerReply)
 	c, _ := newTestChat(t, &mockedAgentBackend{}, WithSubagents(manager))
-	recorder := &progressRecorder{core: c}
+	recorder := &statusRecorder{core: c}
 	c.SetObserver(recorder)
 
 	// when
@@ -116,13 +120,48 @@ func TestWithSubagentsShowsTheRunInProgress(t *testing.T) {
 	// then
 	require.NoError(t, err)
 	expected := []string{
-		"0 tools · 0 tokens",
-		"0 tools · 15 tokens",
-		"1 tool · 15 tokens",
-		"1 tool · 30 tokens",
+		"sub-agents: 1",
+		"sub-agents: 1 (15 tokens)",
+		"sub-agents: 1 (30 tokens)",
 		"",
 	}
 	assert.Equal(t, expected, recorder.recorded())
+}
+
+func TestWithSubagentsRemovesARunThatFails(t *testing.T) {
+	// given
+	manager := newSubagentManager(t, `{"error":"model overloaded"}`)
+	c, _ := newTestChat(t, &mockedAgentBackend{}, WithSubagents(manager))
+
+	// when
+	_, err := manager.Run(t.Context(), "explore", "find the parser")
+
+	// then
+	require.Error(t, err)
+	assert.Empty(t, c.status().Subagents)
+}
+
+func TestWithSubagentsFollowsRunsInParallel(t *testing.T) {
+	// given
+	const runs = 10
+	manager := newSubagentManager(t, answerReply)
+	c, _ := newTestChat(t, &mockedAgentBackend{}, WithSubagents(manager))
+	recorder := &statusRecorder{core: c}
+	c.SetObserver(recorder)
+	var wg sync.WaitGroup
+
+	// when
+	for range runs {
+		wg.Go(func() {
+			_, err := manager.Run(t.Context(), "explore", "find the parser")
+			assert.NoError(t, err)
+		})
+	}
+	wg.Wait()
+
+	// then
+	assert.Len(t, recorder.recorded(), 3*runs)
+	assert.Empty(t, c.status().Subagents)
 }
 
 func TestWithSubagentsIgnoresANilManager(t *testing.T) {
@@ -130,127 +169,90 @@ func TestWithSubagentsIgnoresANilManager(t *testing.T) {
 	c, _ := newTestChat(t, &mockedAgentBackend{}, WithSubagents(nil))
 
 	// then
-	assert.Empty(t, c.Progress().Subagent)
+	assert.Empty(t, c.status().Subagents)
 }
 
-func TestSubagentProgressIsEmptyWithoutARun(t *testing.T) {
-	// given
-	c, _ := newTestChat(t, &mockedAgentBackend{})
-
-	// when
-	result := c.Progress().Subagent
-
-	// then
-	assert.Empty(t, result)
-}
-
-func TestSubagentProgressStartsAtZero(t *testing.T) {
-	// given
-	c, _ := newTestChat(t, &mockedAgentBackend{})
-
-	// when
-	subagentFeedback{c}.SubagentStarted("explore")
-
-	// then
-	assert.Equal(t, "0 tools · 0 tokens", c.Progress().Subagent)
-}
-
-func TestSubagentProgressCountsToolCalls(t *testing.T) {
+func TestStatusShowsTheRunningSubagents(t *testing.T) {
 	tests := []struct {
 		name     string
-		calls    int
+		events   func(fb subagentFeedback)
 		expected string
 	}{
-		{name: "one call", calls: 1, expected: "1 tool · 0 tokens"},
-		{name: "two calls", calls: 2, expected: "2 tools · 0 tokens"},
+		{
+			name:     "no run",
+			events:   func(subagentFeedback) {},
+			expected: "",
+		},
+		{
+			name: "a run without a reply has no tokens",
+			events: func(fb subagentFeedback) {
+				fb.SubagentStarted("run-1", "reviewer")
+			},
+			expected: "sub-agents: 1",
+		},
+		{
+			name: "two runs of the same sub-agent add up",
+			events: func(fb subagentFeedback) {
+				fb.SubagentStarted("run-1", "reviewer")
+				fb.SubagentStarted("run-2", "reviewer")
+				fb.TokensUsed("run-1", "reviewer", 50_120, 0)
+				fb.TokensUsed("run-2", "reviewer", 40_000, 0)
+			},
+			expected: "sub-agents: 2 (90.12K tokens)",
+		},
+		{
+			name: "a second reply replaces the tokens of its run",
+			events: func(fb subagentFeedback) {
+				fb.SubagentStarted("run-1", "reviewer")
+				fb.TokensUsed("run-1", "reviewer", 15, 0)
+				fb.TokensUsed("run-1", "reviewer", 12_300, 9_840)
+			},
+			expected: "sub-agents: 1 (12.30K tokens)",
+		},
+		{
+			name: "a tool call changes nothing",
+			events: func(fb subagentFeedback) {
+				fb.SubagentStarted("run-1", "reviewer")
+				fb.ToolCalled("run-1", "reviewer", "read")
+			},
+			expected: "sub-agents: 1",
+		},
+		{
+			name: "a finished run leaves the other one",
+			events: func(fb subagentFeedback) {
+				fb.SubagentStarted("run-1", "reviewer")
+				fb.SubagentStarted("run-2", "explore")
+				fb.TokensUsed("run-1", "reviewer", 50_120, 0)
+				fb.TokensUsed("run-2", "explore", 1_500, 0)
+				fb.SubagentFinished("run-1", "reviewer", nil)
+			},
+			expected: "sub-agents: 1 (1.50K tokens)",
+		},
+		{
+			name: "all runs finished, one with an error",
+			events: func(fb subagentFeedback) {
+				fb.SubagentStarted("run-1", "reviewer")
+				fb.SubagentStarted("run-2", "explore")
+				fb.TokensUsed("run-1", "reviewer", 50_120, 0)
+				fb.SubagentFinished("run-2", "explore", errors.New("boom"))
+				fb.SubagentFinished("run-1", "reviewer", nil)
+			},
+			expected: "",
+		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// given
 			c, _ := newTestChat(t, &mockedAgentBackend{})
-			fb := subagentFeedback{c}
-			fb.SubagentStarted("explore")
 
 			// when
-			for range tc.calls {
-				fb.ToolCalled("explore", "echo")
-			}
+			tc.events(subagentFeedback{c})
 
 			// then
-			assert.Equal(t, tc.expected, c.Progress().Subagent)
+			assert.Equal(t, tc.expected, c.status().Subagents)
 		})
 	}
-}
-
-func TestSubagentProgressShowsTheLatestTokens(t *testing.T) {
-	// given
-	c, _ := newTestChat(t, &mockedAgentBackend{})
-	fb := subagentFeedback{c}
-	fb.SubagentStarted("explore")
-	fb.TokensUsed("explore", 15, 0)
-
-	// when
-	fb.TokensUsed("explore", 12300, 0)
-
-	// then
-	assert.Equal(t, "0 tools · 12.30K tokens", c.Progress().Subagent)
-}
-
-func TestSubagentProgressShowsTheCachedTokens(t *testing.T) {
-	// given
-	c, _ := newTestChat(t, &mockedAgentBackend{})
-	fb := subagentFeedback{c}
-	fb.SubagentStarted("explore")
-
-	// when
-	fb.TokensUsed("explore", 12300, 9840)
-
-	// then
-	assert.Equal(t, "0 tools · 12.30K tokens (9.84K cached)", c.Progress().Subagent)
-}
-
-func TestSubagentProgressClearsWhenTheRunFinishes(t *testing.T) {
-	tests := []struct {
-		name string
-		err  error
-	}{
-		{name: "success", err: nil},
-		{name: "error", err: errors.New("boom")},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			// given
-			c, _ := newTestChat(t, &mockedAgentBackend{})
-			fb := subagentFeedback{c}
-			fb.SubagentStarted("explore")
-			fb.ToolCalled("explore", "echo")
-			fb.TokensUsed("explore", 15, 0)
-
-			// when
-			fb.SubagentFinished("explore", tc.err)
-
-			// then
-			assert.Empty(t, c.Progress().Subagent)
-		})
-	}
-}
-
-func TestSubagentProgressResetsOnANewRun(t *testing.T) {
-	// given
-	c, _ := newTestChat(t, &mockedAgentBackend{})
-	fb := subagentFeedback{c}
-	fb.SubagentStarted("explore")
-	fb.ToolCalled("explore", "echo")
-	fb.TokensUsed("explore", 15, 0)
-	fb.SubagentFinished("explore", nil)
-
-	// when
-	fb.SubagentStarted("explore")
-
-	// then
-	assert.Equal(t, "0 tools · 0 tokens", c.Progress().Subagent)
 }
 
 func TestSubagentEventsNotifyTheObserver(t *testing.T) {
@@ -258,10 +260,9 @@ func TestSubagentEventsNotifyTheObserver(t *testing.T) {
 		name  string
 		event func(fb subagentFeedback)
 	}{
-		{name: "started", event: func(fb subagentFeedback) { fb.SubagentStarted("explore") }},
-		{name: "tool called", event: func(fb subagentFeedback) { fb.ToolCalled("explore", "echo") }},
-		{name: "tokens used", event: func(fb subagentFeedback) { fb.TokensUsed("explore", 15, 0) }},
-		{name: "finished", event: func(fb subagentFeedback) { fb.SubagentFinished("explore", nil) }},
+		{name: "started", event: func(fb subagentFeedback) { fb.SubagentStarted("run-1", "explore") }},
+		{name: "tokens used", event: func(fb subagentFeedback) { fb.TokensUsed("run-1", "explore", 15, 0) }},
+		{name: "finished", event: func(fb subagentFeedback) { fb.SubagentFinished("run-1", "explore", nil) }},
 	}
 
 	for _, tc := range tests {

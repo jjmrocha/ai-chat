@@ -16,10 +16,10 @@ func TestToolCallAndReturnBecomeOneLine(t *testing.T) {
 	// given
 	backend := &mockedAgentBackend{}
 	c, _ := newTestChat(t, backend)
-	agentFeedback{c}.ToolCalled("read", map[string]any{"path": "a.go"})
+	agentFeedback{c}.ToolCalled("call-1", "read", map[string]any{"path": "a.go"})
 
 	// when
-	agentFeedback{c}.ToolReturned("read", "contents", nil, 3*time.Millisecond)
+	agentFeedback{c}.ToolReturned("call-1", "read", "contents", nil, 3*time.Millisecond)
 
 	// then
 	lines := transcript(c)
@@ -35,7 +35,7 @@ func TestToolReturnedWithoutPendingCallIsDropped(t *testing.T) {
 	c, _ := newTestChat(t, backend)
 
 	// when
-	agentFeedback{c}.ToolReturned("read", "ok", nil, time.Millisecond)
+	agentFeedback{c}.ToolReturned("call-1", "read", "ok", nil, time.Millisecond)
 
 	// then
 	assert.Zero(t, len(transcript(c)))
@@ -61,11 +61,11 @@ func TestPendingToolIsClearedAfterReturn(t *testing.T) {
 	// given
 	backend := &mockedAgentBackend{}
 	c, _ := newTestChat(t, backend)
-	agentFeedback{c}.ToolCalled("read", nil)
+	agentFeedback{c}.ToolCalled("call-1", "read", nil)
 	require.Equal(t, Progress{Stage: RunningTool, Detail: "read()"}, c.Progress())
 
 	// when
-	agentFeedback{c}.ToolReturned("read", "ok", nil, time.Millisecond)
+	agentFeedback{c}.ToolReturned("call-1", "read", "ok", nil, time.Millisecond)
 
 	// then
 	assert.Equal(t, Progress{}, c.Progress())
@@ -197,10 +197,10 @@ func TestBlankInterimTextIsDropped(t *testing.T) {
 func TestToolErrorWithAnEscapeSequenceIsFullyStripped(t *testing.T) {
 	// given
 	c, _ := newTestChat(t, &mockedAgentBackend{})
-	agentFeedback{c}.ToolCalled("read", map[string]any{})
+	agentFeedback{c}.ToolCalled("call-1", "read", map[string]any{})
 
 	// when
-	agentFeedback{c}.ToolReturned("read", "", errors.New("refused \x1b[2J\x07now"), 300*time.Millisecond)
+	agentFeedback{c}.ToolReturned("call-1", "read", "", errors.New("refused \x1b[2J\x07now"), 300*time.Millisecond)
 
 	// then
 	lines := transcript(c)

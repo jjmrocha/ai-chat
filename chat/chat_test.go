@@ -279,7 +279,7 @@ func TestProgressReportsTheToolInFlightOverTheRunningCommand(t *testing.T) {
 	<-hold.started
 
 	// when
-	agentFeedback{c}.ToolCalled("read", nil)
+	agentFeedback{c}.ToolCalled("call-1", "read", nil)
 
 	// then
 	assert.Equal(t, Progress{Stage: RunningTool, Detail: "read()"}, c.Progress())
@@ -304,7 +304,7 @@ func TestProgressReportsCancellingOverTheToolInFlight(t *testing.T) {
 	c, _ := newTestChat(t, backend)
 	c.Submit("hello")
 	<-started
-	agentFeedback{c}.ToolCalled("read", nil)
+	agentFeedback{c}.ToolCalled("call-1", "read", nil)
 
 	// when
 	c.Cancel()
@@ -343,7 +343,7 @@ func TestProgressReportsHowLongTheToolHasRunNotTheTurn(t *testing.T) {
 	c.Submit("hello")
 	<-started
 	clock.advance(5 * time.Second)
-	agentFeedback{c}.ToolCalled("read", nil)
+	agentFeedback{c}.ToolCalled("call-1", "read", nil)
 	clock.advance(2 * time.Second)
 
 	// when
@@ -363,9 +363,9 @@ func TestProgressRestartsThinkingTimeWhenTheToolReturns(t *testing.T) {
 	c.now = clock.current
 	c.Submit("hello")
 	<-started
-	agentFeedback{c}.ToolCalled("read", nil)
+	agentFeedback{c}.ToolCalled("call-1", "read", nil)
 	clock.advance(3 * time.Second)
-	agentFeedback{c}.ToolReturned("read", "ok", nil, 3*time.Second)
+	agentFeedback{c}.ToolReturned("call-1", "read", "ok", nil, 3*time.Second)
 	clock.advance(time.Second)
 
 	// when

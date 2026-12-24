@@ -67,6 +67,22 @@ func TestDefaultStatusFormatter(t *testing.T) {
 		// then
 		assert.Equal(t, "my-model · low · ctx: 0% · tokens: 0", result)
 	})
+
+	t.Run("running sub-agents come last", func(t *testing.T) {
+		// given
+		info := StatusInfo{
+			Model:          "my-model",
+			ContextPercent: 12,
+			Tokens:         48_120,
+			Subagents:      "sub-agents: 2 (90.12K tokens)",
+		}
+
+		// when
+		result := defaultStatusFormatter(info)
+
+		// then
+		assert.Equal(t, "my-model · ctx: 12% · tokens: 48.12K · sub-agents: 2 (90.12K tokens)", result)
+	})
 }
 
 func TestStatusUsesModelInfo(t *testing.T) {

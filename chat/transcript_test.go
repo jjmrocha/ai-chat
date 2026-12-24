@@ -100,7 +100,7 @@ func TestToolCallStripsControlSequencesFromNamesAndKeys(t *testing.T) {
 	c, _ := newTestChat(t, &mockedAgentBackend{})
 
 	// when
-	agentFeedback{c}.ToolCalled("t\x1b]0;x\x07ool", map[string]any{"k\x1b]52;c;Zm9v\x07ey": "v"})
+	agentFeedback{c}.ToolCalled("call-1", "t\x1b]0;x\x07ool", map[string]any{"k\x1b]52;c;Zm9v\x07ey": "v"})
 
 	// then
 	assert.Equal(t, `tool(key="v")`, c.Progress().Detail)
@@ -109,10 +109,10 @@ func TestToolCallStripsControlSequencesFromNamesAndKeys(t *testing.T) {
 func TestToolResultDetailIsSanitized(t *testing.T) {
 	// given
 	c, _ := newTestChat(t, &mockedAgentBackend{})
-	agentFeedback{c}.ToolCalled("tool", nil)
+	agentFeedback{c}.ToolCalled("call-1", "tool", nil)
 
 	// when
-	agentFeedback{c}.ToolReturned("tool", "ok\u009b", nil, 0)
+	agentFeedback{c}.ToolReturned("call-1", "tool", "ok\u009b", nil, 0)
 
 	// then
 	assert.NotContains(t, transcript(c)[0].Detail, "\u009b")

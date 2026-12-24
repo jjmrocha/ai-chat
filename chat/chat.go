@@ -46,7 +46,7 @@ type Chat struct {
 	pendingTool    string
 	pendingCommand string
 	stageStart     time.Time
-	subagent       subagentState
+	subagents      subagentRuns
 	lastTokens     int
 	modelInfo      llm.ModelInfo
 	effort         llm.Effort
@@ -76,6 +76,7 @@ func newChat(name string, ag agentBackend, opts ...Option) *Chat {
 		statusFmt:    defaultStatusFormatter,
 		now:          time.Now,
 		inbox:        newInbox(),
+		subagents:    make(subagentRuns),
 	}
 	c.refreshModel()
 	c.register(command.Help(c))
