@@ -14,7 +14,7 @@ import (
 type mockedAgentBackend struct {
 	mu                 sync.Mutex
 	processFunc        func(ctx context.Context, input string) (*agent.Response, error)
-	compactContextFunc func(ctx context.Context) error
+	compactContextFunc func(ctx context.Context) (bool, error)
 	resetSessionFunc   func() error
 	messages           []llm.Message
 	info               llm.ModelInfo
@@ -37,9 +37,9 @@ func (m *mockedAgentBackend) Process(ctx context.Context, input string) (*agent.
 	return fn(ctx, input)
 }
 
-func (m *mockedAgentBackend) CompactContext(ctx context.Context) error {
+func (m *mockedAgentBackend) CompactContext(ctx context.Context) (bool, error) {
 	if m.compactContextFunc == nil {
-		return nil
+		return true, nil
 	}
 	return m.compactContextFunc(ctx)
 }
@@ -135,16 +135,21 @@ func (b blockingCommand) Run(ctx command.Context, _ string) error {
 }
 
 type mockedObserver struct {
-	mu       sync.Mutex
-	changes  int
-	quits    int
-	quitFunc func()
+	mu          sync.Mutex
+	changes     int
+	quits       int
+	changedFunc func()
+	quitFunc    func()
 }
 
 func (m *mockedObserver) Changed() {
 	m.mu.Lock()
 	m.changes++
+	fn := m.changedFunc
 	m.mu.Unlock()
+	if fn != nil {
+		fn()
+	}
 }
 
 func (m *mockedObserver) Quit() {

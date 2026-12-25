@@ -25,12 +25,11 @@ func (cc commandContext) Context() context.Context { return cc.ctx }
 func (cc commandContext) Quit() { cc.c.quit() }
 
 func (cc commandContext) Compact() error {
-	err := cc.c.agent.CompactContext(cc.ctx)
-	if cancelledByUser(cc.ctx) {
-		return err
+	compacted, err := cc.c.agent.CompactContext(cc.ctx)
+	if err == nil && !compacted {
+		cc.Info("Nothing to compact.")
 	}
-	// agentFeedback.ContextCompactionFailed reports every other failure.
-	return nil
+	return err
 }
 
 func (c *Chat) clear() error {

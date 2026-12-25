@@ -11,8 +11,10 @@ type Context interface {
 	// Clear starts a new conversation and empties the transcript.
 	Clear() error
 
-	// Compact summarizes the older turns. The transcript shows the result, so
-	// Compact returns an error only when the command was cancelled.
+	// Compact summarizes the older turns. The transcript shows when it is done, or
+	// that there was nothing to summarize. When it fails or the command is
+	// cancelled, the conversation does not change and Compact returns the error.
+	// Return that error from [Command].Run, because nothing else reports it.
 	Compact() error
 
 	// Context is cancelled when the user cancels the command or the chat closes.

@@ -87,11 +87,11 @@ func TestCancelledCompactReportsCancelledInsteadOfFailure(t *testing.T) {
 	started := make(chan bool, 1)
 	var c *Chat
 	backend := &mockedAgentBackend{
-		compactContextFunc: func(ctx context.Context) error {
+		compactContextFunc: func(ctx context.Context) (bool, error) {
 			started <- true
 			<-ctx.Done()
 			agentFeedback{c}.ContextCompactionFailed(ctx.Err())
-			return ctx.Err()
+			return false, ctx.Err()
 		},
 	}
 	c, _ = newTestChat(t, backend, WithCompactCommand())
@@ -106,14 +106,14 @@ func TestCancelledCompactReportsCancelledInsteadOfFailure(t *testing.T) {
 	assert.Equal(t, []Line{{Kind: Info, Text: "Cancelled."}}, transcript(c))
 }
 
-func TestFailedCompactIsReported(t *testing.T) {
+func TestFailedCompactIsReportedOnceWithItsReason(t *testing.T) {
 	// given
 	var c *Chat
 	backend := &mockedAgentBackend{
-		compactContextFunc: func(context.Context) error {
-			err := errors.New("summary failed")
+		compactContextFunc: func(context.Context) (bool, error) {
+			err := errors.New("invalid api key")
 			agentFeedback{c}.ContextCompactionFailed(err)
-			return err
+			return false, err
 		},
 	}
 	c, _ = newTestChat(t, backend, WithCompactCommand())
@@ -123,9 +123,65 @@ func TestFailedCompactIsReported(t *testing.T) {
 
 	// then
 	c.Wait()
+	assert.Equal(t, []Line{{Kind: Error, Text: "Error: invalid api key"}}, transcript(c))
+}
+
+func TestCompactWithNothingToSummarizeSaysSo(t *testing.T) {
+	// given
+	backend := &mockedAgentBackend{
+		compactContextFunc: func(context.Context) (bool, error) { return false, nil },
+	}
+	c, _ := newTestChat(t, backend, WithCompactCommand())
+
+	// when
+	c.Submit("/compact")
+
+	// then
+	c.Wait()
+	assert.Equal(t, []Line{{Kind: Info, Text: "Nothing to compact."}}, transcript(c))
+}
+
+func TestCompactionThatFailsDuringATurnIsReported(t *testing.T) {
+	// given
+	var c *Chat
+	backend := &mockedAgentBackend{
+		processFunc: func(context.Context, string) (*agent.Response, error) {
+			agentFeedback{c}.ContextCompactionFailed(errors.New("invalid api key"))
+			return &agent.Response{Content: "answer"}, nil
+		},
+	}
+	c, _ = newTestChat(t, backend)
+
+	// when
+	c.Submit("hello")
+
+	// then
+	c.Wait()
 	assert.Equal(t, []Line{
+		{Kind: User, Text: "hello"},
 		{Kind: Error, Text: "Context compaction failed; will retry after the next turn."},
+		{Kind: Reply, Text: "answer"},
 	}, transcript(c))
+}
+
+func TestObserverIsToldWhenTheWorkEnds(t *testing.T) {
+	// given
+	backend, started, release := blockedBackend()
+	c, obs := newTestChat(t, backend)
+	c.Submit("hello")
+	<-started
+	var stages []Stage
+	obs.mu.Lock()
+	obs.changedFunc = func() { stages = append(stages, c.Progress().Stage) }
+	obs.mu.Unlock()
+
+	// when
+	close(release)
+
+	// then
+	c.Wait()
+	require.NotEmpty(t, stages)
+	assert.Equal(t, Idle, stages[len(stages)-1])
 }
 
 func TestCloseCancelsWorkAndWaitsForIt(t *testing.T) {
@@ -250,10 +306,10 @@ func TestCompactThatSucceedsIsNotReportedAsCancelled(t *testing.T) {
 	// given
 	var c *Chat
 	backend := &mockedAgentBackend{
-		compactContextFunc: func(context.Context) error {
+		compactContextFunc: func(context.Context) (bool, error) {
 			c.Cancel()
 			agentFeedback{c}.ContextCompacted()
-			return nil
+			return true, nil
 		},
 	}
 	c, _ = newTestChat(t, backend, WithCompactCommand())

@@ -549,9 +549,9 @@ func TestContextCompactedIsReported(t *testing.T) {
 	// given
 	var c *Chat
 	backend := &mockedAgentBackend{
-		compactContextFunc: func(context.Context) error {
+		compactContextFunc: func(context.Context) (bool, error) {
 			agentFeedback{c}.ContextCompacted()
-			return nil
+			return true, nil
 		},
 	}
 	c, _ = newTestChat(t, backend, WithCompactCommand())

@@ -8,29 +8,43 @@ import (
 )
 
 type inbox struct {
+	run     func(ctx context.Context, text string)
+	drained func()
+
 	mu     sync.Mutex
+	closed bool
 	items  *queue.Queue[string]
 	idle   chan struct{}
 	ctx    context.Context
 	cancel context.CancelCauseFunc
 }
 
-func newInbox() *inbox {
+func newInbox(run func(ctx context.Context, text string), drained func()) *inbox {
 	idle := make(chan struct{})
 	close(idle)
-	return &inbox{items: queue.New[string](), idle: idle}
+	return &inbox{run: run, drained: drained, items: queue.New[string](), idle: idle}
 }
 
-func (b *inbox) push(text string) (ctx context.Context, started bool) {
+func (b *inbox) push(text string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.busy() {
+	switch {
+	case b.closed:
+	case b.busy():
 		b.items.Enqueue(text)
-		return nil, false
+	default:
+		b.idle = make(chan struct{})
+		b.arm()
+		go b.work(b.ctx, text, b.idle)
 	}
-	b.idle = make(chan struct{})
-	b.arm()
-	return b.ctx, true
+}
+
+func (b *inbox) work(ctx context.Context, text string, idle chan struct{}) {
+	defer close(idle)
+	for ok := true; ok; text, ctx, ok = b.next() {
+		b.run(ctx, text)
+	}
+	b.drained()
 }
 
 func (b *inbox) next() (string, context.Context, bool) {
@@ -40,7 +54,6 @@ func (b *inbox) next() (string, context.Context, bool) {
 	text, ok := b.items.Dequeue()
 	if !ok {
 		b.ctx = nil
-		close(b.idle)
 		return "", nil, false
 	}
 	b.arm()
@@ -62,10 +75,18 @@ func (b *inbox) cancelAll() {
 	}
 }
 
-func (b *inbox) drained() <-chan struct{} {
+func (b *inbox) close() {
 	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.idle
+	b.closed = true
+	b.mu.Unlock()
+	b.cancelAll()
+}
+
+func (b *inbox) wait() {
+	b.mu.Lock()
+	idle := b.idle
+	b.mu.Unlock()
+	<-idle
 }
 
 func (b *inbox) state() (busy, queued, cancelling bool) {

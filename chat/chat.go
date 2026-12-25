@@ -17,7 +17,7 @@ type agentBackend interface {
 	command.EffortSwitcher
 	Effort() llm.Effort
 	Process(ctx context.Context, input string) (*agent.Response, error)
-	CompactContext(ctx context.Context) error
+	CompactContext(ctx context.Context) (compacted bool, err error)
 	ResetSession() error
 	Messages() []llm.Message
 }
@@ -39,7 +39,6 @@ type Chat struct {
 	inbox *inbox
 
 	mu             sync.Mutex
-	closed         bool
 	transcript     []Line
 	epoch          uint64
 	observer       Observer
@@ -75,8 +74,8 @@ func newChat(name string, ag agentBackend, opts ...Option) *Chat {
 		telemetryFmt: DefaultTelemetryFormatter,
 		statusFmt:    defaultStatusFormatter,
 		now:          time.Now,
-		inbox:        newInbox(),
 	}
+	c.inbox = newInbox(c.runItem, c.notify)
 	c.refreshModel()
 	c.register(command.Help(c))
 	c.register(command.Exit(commandContext{c: c}))
@@ -91,12 +90,8 @@ func newChat(name string, ag agentBackend, opts ...Option) *Chat {
 // readable and [Chat.Submit] does nothing. You can call Close more than once.
 // ui.Run calls it before it returns.
 func (c *Chat) Close() {
-	c.mu.Lock()
-	c.closed = true
-	c.observer = nil
-	c.mu.Unlock()
-
-	c.inbox.cancelAll()
+	c.SetObserver(nil)
+	c.inbox.close()
 	c.Wait()
 }
 

@@ -22,18 +22,8 @@ func (c *Chat) Submit(text string) {
 		return
 	}
 
-	c.mu.Lock()
-	if c.closed {
-		c.mu.Unlock()
-		return
-	}
-	ctx, started := c.inbox.push(text)
-	c.mu.Unlock()
-
+	c.inbox.push(text)
 	c.notify()
-	if started {
-		go c.process(ctx, text)
-	}
 }
 
 // Busy reports whether a turn or command is running.
@@ -44,7 +34,7 @@ func (c *Chat) Busy() bool {
 
 // Wait blocks until all submitted input has finished. It returns at once when
 // nothing is running.
-func (c *Chat) Wait() { <-c.inbox.drained() }
+func (c *Chat) Wait() { c.inbox.wait() }
 
 // Cancel stops the running turn or command and discards all queued input. The
 // transcript then shows "Cancelled.", unless the work finished first. A command
@@ -52,17 +42,6 @@ func (c *Chat) Wait() { <-c.inbox.drained() }
 func (c *Chat) Cancel() {
 	c.inbox.cancelAll()
 	c.notify()
-}
-
-func (c *Chat) process(ctx context.Context, text string) {
-	c.runItem(ctx, text)
-	for {
-		queued, queuedCtx, ok := c.inbox.next()
-		if !ok {
-			return
-		}
-		c.runItem(queuedCtx, queued)
-	}
 }
 
 func (c *Chat) runItem(ctx context.Context, text string) {
@@ -98,6 +77,12 @@ func (c *Chat) runCommand(ctx context.Context, cmd command.Command, input, args 
 		c.reportFailure(ctx, err)
 	}
 	c.refreshModel()
+}
+
+func (c *Chat) commandRunning() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.pendingCommand != ""
 }
 
 func (c *Chat) setPendingCommand(input string) {
