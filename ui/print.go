@@ -9,21 +9,29 @@ import (
 )
 
 func (m model) emit() (tea.Model, tea.Cmd) {
-	if !m.ready || m.printing {
+	if m.printing {
 		return m, nil
 	}
 
 	blocks, next := m.pending()
-	if len(blocks) == 0 {
-		return m, nil
-	}
 	m.cursor = next
-	m.printing = true
+	if len(blocks) > 0 {
+		m.printing = true
+		return m, printLines(blocks, printedMsg{})
+	}
 
-	return m, printLines(blocks, printedMsg{})
+	if m.stopping {
+		m.quitting = true
+		return m, tea.Quit
+	}
+	return m, nil
 }
 
 func (m model) pending() ([]string, chat.Cursor) {
+	if !m.ready {
+		return nil, m.cursor
+	}
+
 	lines, next := m.core.Next(m.cursor)
 	return fn.Map(lines, func(ln chat.Line) string {
 		return "\n" + ansi.Wrap(m.renderBlock(ln), m.width, "")

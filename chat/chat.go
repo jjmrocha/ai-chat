@@ -40,7 +40,7 @@ type Chat struct {
 
 	mu             sync.Mutex
 	transcript     []Line
-	epoch          uint64
+	start          int
 	observer       Observer
 	runningTools   []toolCall
 	pendingCommand string

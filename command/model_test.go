@@ -77,7 +77,7 @@ func TestModelCommand(t *testing.T) {
 		assert.Equal(t, "command", used.Value(key{}))
 	})
 
-	t.Run("a model outside the list prints model not found without switching", func(t *testing.T) {
+	t.Run("a model outside the list returns model not found without switching", func(t *testing.T) {
 		// given
 		var changed string
 		models := &mockedModelSwitcher{
@@ -112,7 +112,7 @@ func TestModelCommand(t *testing.T) {
 		assert.Equal(t, []string{"Models:\n  gpt-4"}, ctx.printed)
 	})
 
-	t.Run("model error prints error", func(t *testing.T) {
+	t.Run("model error is returned", func(t *testing.T) {
 		// given
 		models := &mockedModelSwitcher{
 			changeModelFunc: func(context.Context, string) (*llm.ModelInfo, error) {

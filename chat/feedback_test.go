@@ -119,7 +119,7 @@ func TestToolCallsFromManyGoroutinesLoseNoLine(t *testing.T) {
 	assert.Equal(t, Progress{}, c.Progress())
 }
 
-func TestToolReturnedWithoutPendingCallIsDropped(t *testing.T) {
+func TestToolReturnedWithoutARunningCallIsDropped(t *testing.T) {
 	// given
 	backend := &mockedAgentBackend{}
 	c, _ := newTestChat(t, backend)
@@ -147,7 +147,7 @@ func TestTokensUsedUpdatesStatus(t *testing.T) {
 	assert.Equal(t, 1, changes)
 }
 
-func TestPendingToolIsClearedAfterReturn(t *testing.T) {
+func TestToolIsNoLongerRunningAfterItReturns(t *testing.T) {
 	// given
 	backend := &mockedAgentBackend{}
 	c, _ := newTestChat(t, backend)

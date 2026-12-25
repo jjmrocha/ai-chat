@@ -159,7 +159,7 @@ func TestCompactionThatFailsDuringATurnIsReported(t *testing.T) {
 	c.Wait()
 	assert.Equal(t, []Line{
 		{Kind: User, Text: "hello"},
-		{Kind: Error, Text: "Context compaction failed; will retry after the next turn."},
+		{Kind: Error, Text: "Context compaction failed, will retry at the next turn: invalid api key"},
 		{Kind: Reply, Text: "answer"},
 	}, transcript(c))
 }
@@ -197,7 +197,7 @@ func TestCloseCancelsWorkAndWaitsForIt(t *testing.T) {
 	c.Close()
 
 	// then
-	assert.False(t, c.Busy())
+	assert.Equal(t, Idle, c.Progress().Stage)
 	assert.Equal(t, []string{"first"}, backend.inputs())
 }
 
@@ -211,7 +211,7 @@ func TestSubmitAfterCloseIsIgnored(t *testing.T) {
 	c.Submit("hello")
 
 	// then
-	assert.False(t, c.Busy())
+	assert.Equal(t, Idle, c.Progress().Stage)
 	assert.Empty(t, backend.inputs())
 	assert.Empty(t, transcript(c))
 }
@@ -263,7 +263,7 @@ func TestConcurrentCloseAlsoWaitsForTheWork(t *testing.T) {
 	}
 	close(release)
 	<-returned
-	assert.False(t, c.Busy())
+	assert.Equal(t, Idle, c.Progress().Stage)
 }
 
 func TestWaitReturnsOnceQueuedWorkHasFinished(t *testing.T) {
@@ -291,7 +291,7 @@ func TestWaitReturnsOnceQueuedWorkHasFinished(t *testing.T) {
 		{Kind: User, Text: "second"},
 		{Kind: Reply, Text: "second done"},
 	}, lines)
-	assert.False(t, c.Busy())
+	assert.Equal(t, Idle, c.Progress().Stage)
 }
 
 func TestWaitReturnsAtOnceWhenIdle(t *testing.T) {

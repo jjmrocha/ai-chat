@@ -232,6 +232,23 @@ func TestWaitingPrintlnAfterStopWritesThePlainLine(t *testing.T) {
 	assert.Equal(t, before+"starting mcp context7: exit status 1\n", out.String())
 }
 
+func TestWaitingPrintlnAfterCtrlCWritesThePlainLine(t *testing.T) {
+	// given
+	out := &syncBuffer{}
+	interrupted := make(chan struct{})
+	w, keys := startTestWaiting(t, t.Context(), out, func() { close(interrupted) })
+	_, err := keys.Write([]byte{0x03})
+	require.NoError(t, err)
+	returnsWithin(t, func() { <-interrupted })
+	before := out.String()
+
+	// when
+	returnsWithin(t, func() { w.Println("starting mcp context7: context canceled") })
+
+	// then
+	assert.Equal(t, before+"starting mcp context7: context canceled\n", out.String())
+}
+
 func TestWaitingConcurrentPrintlnAndStopPrintsEachLineOnce(t *testing.T) {
 	// given
 	out := &syncBuffer{}

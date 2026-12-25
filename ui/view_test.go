@@ -300,6 +300,20 @@ func TestCompletionRowsAreTruncatedToTheTerminalWidth(t *testing.T) {
 	}
 }
 
+func TestCompletionShowsOnlyTheFirstLineOfTheHelp(t *testing.T) {
+	// given
+	core := &mockedChatCore{commandsFunc: func() []command.Command {
+		return []command.Command{stubCommand{name: "brainstorm", help: "Explore an idea.\nUse it early."}}
+	}}
+	m := completionModel(t, core)
+
+	// when
+	result := liveLines(typeText(m, "/"))
+
+	// then
+	assert.Equal(t, []string{"", "", "› /brainstorm  Explore an idea.…", ansi.Strip(m.titleBar())}, result[:4])
+}
+
 func TestLiveRegionKeepsThreeRowsWhileAToolRuns(t *testing.T) {
 	// given
 	core := &mockedChatCore{progressFunc: func() chat.Progress {

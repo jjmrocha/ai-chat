@@ -127,7 +127,7 @@ func TestMCPCommand(t *testing.T) {
 		assert.Equal(t, "sole-server", started)
 	})
 
-	t.Run("start with no name and no servers prints error", func(t *testing.T) {
+	t.Run("start with no name and no servers returns an error", func(t *testing.T) {
 		// given
 		ctx := &mockedContext{}
 		cmd := MCP(&mockedMCPController{
@@ -142,7 +142,7 @@ func TestMCPCommand(t *testing.T) {
 		assert.Empty(t, ctx.printed)
 	})
 
-	t.Run("start error prints error", func(t *testing.T) {
+	t.Run("start error is returned", func(t *testing.T) {
 		// given
 		ctx := &mockedContext{}
 		cmd := MCP(&mockedMCPController{
@@ -159,7 +159,7 @@ func TestMCPCommand(t *testing.T) {
 		assert.Empty(t, ctx.printed)
 	})
 
-	t.Run("invalid action prints usage", func(t *testing.T) {
+	t.Run("invalid action returns the usage as an error", func(t *testing.T) {
 		// given
 		ctx := &mockedContext{}
 		cmd := MCP(&mockedMCPController{})

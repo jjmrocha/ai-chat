@@ -10,79 +10,66 @@ import (
 )
 
 func TestDefaultStatusFormatter(t *testing.T) {
-	t.Run("full info", func(t *testing.T) {
-		// given
-		info := StatusInfo{
-			Model:          "gpt-4",
-			Provider:       "openai",
-			Effort:         llm.EffortMedium,
-			ContextPercent: 12.5,
-			Tokens:         8400,
-		}
+	tests := []struct {
+		name     string
+		info     StatusInfo
+		expected string
+	}{
+		{
+			name: "full info",
+			info: StatusInfo{
+				Model:          "gpt-4",
+				Provider:       "openai",
+				Effort:         llm.EffortMedium,
+				ContextPercent: 12.5,
+				Tokens:         8400,
+			},
+			expected: "gpt-4 (openai) · medium · ctx: 12% · tokens: 8.40K",
+		},
+		{
+			name:     "no name or provider",
+			info:     StatusInfo{Effort: llm.EffortOff},
+			expected: "— · ctx: 0% · tokens: 0",
+		},
+		{
+			name: "effort off omitted",
+			info: StatusInfo{
+				Model:          "claude-3",
+				Effort:         llm.EffortOff,
+				ContextPercent: 50,
+				Tokens:         500,
+			},
+			expected: "claude-3 · ctx: 50% · tokens: 500",
+		},
+		{
+			name:     "unknown provider",
+			info:     StatusInfo{Model: "my-model", Effort: llm.EffortLow},
+			expected: "my-model · low · ctx: 0% · tokens: 0",
+		},
+		{
+			name: "running sub-agents come last",
+			info: StatusInfo{
+				Model:          "my-model",
+				ContextPercent: 12,
+				Tokens:         48_120,
+				Subagents:      "sub-agents: 2 (90.12K tokens)",
+			},
+			expected: "my-model · ctx: 12% · tokens: 48.12K · sub-agents: 2 (90.12K tokens)",
+		},
+	}
 
-		// when
-		result := defaultStatusFormatter(info)
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// given
+			info := tc.info
 
-		// then
-		assert.Equal(t, "gpt-4 (openai) · medium · ctx: 12% · tokens: 8.40K", result)
-	})
+			// when
+			result := defaultStatusFormatter(info)
 
-	t.Run("no name or provider", func(t *testing.T) {
-		// given
-		info := StatusInfo{Effort: llm.EffortOff}
-
-		// when
-		result := defaultStatusFormatter(info)
-
-		// then
-		assert.Equal(t, "— · ctx: 0% · tokens: 0", result)
-	})
-
-	t.Run("effort off omitted", func(t *testing.T) {
-		// given
-		info := StatusInfo{
-			Model:          "claude-3",
-			Effort:         llm.EffortOff,
-			ContextPercent: 50,
-			Tokens:         500,
-		}
-
-		// when
-		result := defaultStatusFormatter(info)
-
-		// then
-		assert.Equal(t, "claude-3 · ctx: 50% · tokens: 500", result)
-	})
-
-	t.Run("unknown provider", func(t *testing.T) {
-		// given
-		info := StatusInfo{
-			Model:  "my-model",
-			Effort: llm.EffortLow,
-		}
-
-		// when
-		result := defaultStatusFormatter(info)
-
-		// then
-		assert.Equal(t, "my-model · low · ctx: 0% · tokens: 0", result)
-	})
-
-	t.Run("running sub-agents come last", func(t *testing.T) {
-		// given
-		info := StatusInfo{
-			Model:          "my-model",
-			ContextPercent: 12,
-			Tokens:         48_120,
-			Subagents:      "sub-agents: 2 (90.12K tokens)",
-		}
-
-		// when
-		result := defaultStatusFormatter(info)
-
-		// then
-		assert.Equal(t, "my-model · ctx: 12% · tokens: 48.12K · sub-agents: 2 (90.12K tokens)", result)
-	})
+			// then
+			assert.Equal(t, tc.expected, result)
+		})
+	}
 }
 
 func TestStatusUsesModelInfo(t *testing.T) {

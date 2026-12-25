@@ -89,8 +89,8 @@ func (w *Waiting) SetText(text string) {
 }
 
 // Println prints text above the spinner, where it stays. Empty text prints
-// nothing. After [Waiting.Stop], or when standard output is not a terminal, it
-// writes text to standard output.
+// nothing. After [Waiting.Stop] or Ctrl+C, or when standard output is not a
+// terminal, it writes text to standard output.
 func (w *Waiting) Println(text string) {
 	if text == "" {
 		return
@@ -108,11 +108,20 @@ func (w *Waiting) Println(text string) {
 func (w *Waiting) printAboveSpinner(text string) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.program == nil || w.stopped {
+	if w.program == nil || w.stopped || w.ended() {
 		return false
 	}
 	w.program.Send(waitingPrintMsg(text))
 	return true
+}
+
+func (w *Waiting) ended() bool {
+	select {
+	case <-w.done:
+		return true
+	default:
+		return false
+	}
 }
 
 // Stop erases the line and returns when it is gone. You can call it more than

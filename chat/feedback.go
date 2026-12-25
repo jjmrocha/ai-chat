@@ -2,7 +2,6 @@ package chat
 
 import (
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/jjmrocha/ai-toolkit/agent"
@@ -28,7 +27,7 @@ func (f agentFeedback) ToolCalled(callID, name string, args map[string]any) {
 }
 
 func (f agentFeedback) ToolReturned(callID, _ string, result string, err error, elapsed time.Duration) {
-	call, ok := f.c.removeToolCall(callID)
+	call, ok := f.c.removeToolCallAndRestartStage(callID)
 	if !ok {
 		return
 	}
@@ -36,24 +35,20 @@ func (f agentFeedback) ToolReturned(callID, _ string, result string, err error, 
 	f.c.appendLine(Line{Kind: Activity, Text: call.text, Detail: formatToolResult(result, err, elapsed)})
 }
 
-func (f agentFeedback) InterimTextReceived(content string) {
-	text := sanitize(content)
-	if strings.TrimSpace(text) == "" {
-		return
-	}
-
-	f.c.append(Reply, text)
-}
+func (f agentFeedback) InterimTextReceived(content string) { f.c.appendReply(content) }
 
 func (f agentFeedback) TokensUsed(totalTokens, _ int) { f.c.setTokens(totalTokens) }
 
-func (f agentFeedback) ContextCompacted() { f.c.append(Info, "Context compacted.") }
+func (f agentFeedback) ContextCompacted() {
+	f.c.setTokens(0)
+	f.c.append(Info, "Context compacted.")
+}
 
 func (f agentFeedback) ContextCompactionFailed(err error) {
 	if isCancellation(err) || f.c.commandRunning() {
 		return
 	}
-	f.c.append(Error, "Context compaction failed; will retry after the next turn.")
+	f.c.append(Error, "Context compaction failed, will retry at the next turn: "+err.Error())
 }
 
 func (f agentFeedback) SessionReset() {}
@@ -72,7 +67,7 @@ func (f agentFeedback) SessionResumed(sessionID string) {
 
 func (f agentFeedback) SessionClosed() {}
 
-func (c *Chat) removeToolCall(callID string) (toolCall, bool) {
+func (c *Chat) removeToolCallAndRestartStage(callID string) (toolCall, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
@@ -98,7 +93,7 @@ func (c *Chat) replay(msg llm.Message) {
 		c.append(User, m.Content)
 	case llm.AssistantMessage:
 		if len(m.ToolCalls) == 0 {
-			c.append(Reply, m.Content)
+			c.appendReply(m.Content)
 		}
 	}
 }

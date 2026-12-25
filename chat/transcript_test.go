@@ -53,6 +53,51 @@ func TestNextAfterClearStartsFromTheNewTranscript(t *testing.T) {
 	}, lines)
 }
 
+func TestNextStillReturnsUnreadLinesAfterClear(t *testing.T) {
+	tests := []struct {
+		name     string
+		read     []Line
+		unread   []Line
+		expected []Line
+	}{
+		{
+			name:     "reader is behind",
+			read:     []Line{{Kind: User, Text: "question"}},
+			unread:   []Line{{Kind: Reply, Text: "answer"}},
+			expected: []Line{{Kind: Reply, Text: "answer"}, {Kind: Info, Text: "Context cleared."}},
+		},
+		{
+			name:     "reader started before the first line",
+			unread:   []Line{{Kind: Info, Text: "Commands:"}},
+			expected: []Line{{Kind: Info, Text: "Commands:"}, {Kind: Info, Text: "Context cleared."}},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// given
+			c, _ := newTestChat(t, &mockedAgentBackend{}, WithClearCommand())
+			for _, ln := range tc.read {
+				c.appendLine(ln)
+			}
+			_, cur := c.Next(Cursor{})
+			for _, ln := range tc.unread {
+				c.appendLine(ln)
+			}
+			c.Submit("/clear")
+			c.Wait()
+
+			// when
+			result, next := c.Next(cur)
+
+			// then
+			assert.Equal(t, tc.expected, result)
+			rest, _ := c.Next(next)
+			assert.Empty(t, rest)
+		})
+	}
+}
+
 func TestNextReturnsACopy(t *testing.T) {
 	// given
 	c, _ := newTestChat(t, &mockedAgentBackend{})

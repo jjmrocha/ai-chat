@@ -48,17 +48,26 @@ func (h *history) newer() (string, bool) {
 }
 
 func (m *model) recallOlder() bool {
-	if m.input.Line() > 0 {
+	if !m.onFirstInputRow() {
 		return false
 	}
 	return m.recall(m.history.older(m.input.Value()))
 }
 
 func (m *model) recallNewer() bool {
-	if m.input.Line() < m.input.LineCount()-1 {
+	if !m.onLastInputRow() {
 		return false
 	}
 	return m.recall(m.history.newer())
+}
+
+func (m *model) onFirstInputRow() bool {
+	return m.input.Line() == 0 && m.input.LineInfo().RowOffset == 0
+}
+
+func (m *model) onLastInputRow() bool {
+	row := m.input.LineInfo()
+	return m.input.Line() == m.input.LineCount()-1 && row.RowOffset == row.Height-1
 }
 
 func (m *model) recall(text string, ok bool) bool {

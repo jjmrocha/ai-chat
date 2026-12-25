@@ -36,7 +36,7 @@ func TestSubmitIgnoresBlankInput(t *testing.T) {
 			// then
 			assert.Empty(t, backend.inputs())
 			assert.Zero(t, len(transcript(c)))
-			assert.False(t, c.Busy())
+			assert.Equal(t, Idle, c.Progress().Stage)
 		})
 	}
 }
@@ -88,6 +88,26 @@ func TestTurnReportsAgentError(t *testing.T) {
 	require.Len(t, lines, 2)
 	assert.Equal(t, Error, lines[1].Kind)
 	assert.Equal(t, "Error: upstream down", lines[1].Text)
+}
+
+func TestTurnWithABlankReplyAddsNoReplyLine(t *testing.T) {
+	// given
+	backend := &mockedAgentBackend{
+		processFunc: func(context.Context, string) (*agent.Response, error) {
+			return &agent.Response{Content: " \n", Metadata: agent.Metadata{StopReason: "length"}}, nil
+		},
+	}
+	c, _ := newTestChat(t, backend)
+
+	// when
+	c.Submit("hi")
+	c.Wait()
+
+	// then
+	assert.Equal(t, []Line{
+		{Kind: User, Text: "hi"},
+		{Kind: Telemetry, Text: " ⚠ truncated"},
+	}, transcript(c))
 }
 
 func TestUnknownSlashInputIsSentToTheAgentAsTyped(t *testing.T) {
@@ -237,22 +257,6 @@ func TestCommandsAndTurnsShareOneQueueInOrder(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
 	assert.Equal(t, []string{"turn", "mark", "turn"}, order)
-}
-
-func TestSlashCommandMarksChatBusy(t *testing.T) {
-	// given
-	hold := newBlockingCommand()
-	c, _ := newTestChat(t, &mockedAgentBackend{}, WithCommand(hold))
-
-	// when
-	c.Submit("/hold")
-	<-hold.started
-
-	// then
-	assert.True(t, c.Busy())
-	close(hold.release)
-	c.Wait()
-	assert.False(t, c.Busy())
 }
 
 func TestProgressNamesTheRunningCommand(t *testing.T) {
@@ -564,6 +568,24 @@ func TestContextCompactedIsReported(t *testing.T) {
 	assert.Equal(t, []Line{{Kind: Info, Text: "Context compacted."}}, transcript(c))
 }
 
+func TestCompactionResetsTheTokenCountUntilTheNextReply(t *testing.T) {
+	// given
+	c, _ := newTestChat(t, &mockedAgentBackend{info: llm.ModelInfo{ContextSize: 1000}})
+	fb := agentFeedback{c}
+	fb.TokensUsed(900, 0)
+
+	// when
+	fb.ContextCompacted()
+	afterCompaction := c.status()
+	fb.TokensUsed(120, 0)
+	afterTheNextReply := c.status()
+
+	// then
+	assert.Zero(t, afterCompaction.Tokens)
+	assert.Zero(t, afterCompaction.ContextPercent)
+	assert.Equal(t, 120, afterTheNextReply.Tokens)
+}
+
 func TestConcurrentSubmitsAllRunAndLeaveNothingQueued(t *testing.T) {
 	// given
 	backend := &mockedAgentBackend{}
@@ -718,8 +740,7 @@ func TestCancelWhileIdleChangesNothing(t *testing.T) {
 
 	// then
 	assert.Empty(t, transcript(c))
-	assert.NotEqual(t, Cancelling, c.Progress().Stage)
-	assert.False(t, c.Busy())
+	assert.Equal(t, Idle, c.Progress().Stage)
 }
 
 func TestNewShowsTheModelOfTheAgent(t *testing.T) {

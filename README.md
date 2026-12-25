@@ -164,7 +164,7 @@ command needs anything else, give it to the command when you create it. To show 
 | --- | --- |
 | `Enter` | Sends the input |
 | `Shift+Enter`, `Alt+Enter` or `Ctrl+J` | Adds a line |
-| `↑` / `↓` | Shows the previous or next input, from the first or last line of the input |
+| `↑` / `↓` | Shows the previous or next input, from the first or last row of the input |
 | `Esc` | Stops the running turn or command, and clears the queue |
 | `Ctrl+C` | Quits |
 

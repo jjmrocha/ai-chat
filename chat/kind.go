@@ -20,6 +20,7 @@ const (
 	// Activity is a tool call, with its result in [Line].Detail.
 	Activity
 
-	// Telemetry is the summary after a turn: tool calls, times and tokens.
+	// Telemetry is the summary after a turn: its tool calls and times, and the
+	// tokens of its final reply.
 	Telemetry
 )

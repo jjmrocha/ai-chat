@@ -37,8 +37,7 @@ func (c *Chat) clear() error {
 		return err
 	}
 	c.mutate(func() {
-		c.transcript = nil
-		c.epoch++
+		c.start = len(c.transcript)
 		c.lastTokens = 0
 	})
 	return nil

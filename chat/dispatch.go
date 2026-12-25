@@ -26,12 +26,6 @@ func (c *Chat) Submit(text string) {
 	c.notify()
 }
 
-// Busy reports whether a turn or command is running.
-func (c *Chat) Busy() bool {
-	busy, _, _ := c.inbox.state()
-	return busy
-}
-
 // Wait blocks until all submitted input has finished. It returns at once when
 // nothing is running.
 func (c *Chat) Wait() { c.inbox.wait() }
@@ -70,8 +64,8 @@ func (c *Chat) commandFor(input string) (cmd command.Command, args string, ok bo
 }
 
 func (c *Chat) runCommand(ctx context.Context, cmd command.Command, input, args string) {
-	c.setPendingCommand(input)
-	defer c.setPendingCommand("")
+	c.setPendingCommandAndRestartStage(input)
+	defer c.setPendingCommandAndRestartStage("")
 
 	if err := cmd.Run(commandContext{c: c, ctx: ctx}, args); err != nil {
 		c.reportFailure(ctx, err)
@@ -85,7 +79,7 @@ func (c *Chat) commandRunning() bool {
 	return c.pendingCommand != ""
 }
 
-func (c *Chat) setPendingCommand(input string) {
+func (c *Chat) setPendingCommandAndRestartStage(input string) {
 	c.mutate(func() {
 		c.pendingCommand = input
 		c.stageStart = c.now()

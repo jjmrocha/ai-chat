@@ -115,7 +115,7 @@ func (m model) completionView() string {
 		if i == sel {
 			marker, style = "› ", m.styles.selected
 		}
-		text := fmt.Sprintf("%s%-*s  %s", marker, nameWidth, "/"+row.name, row.help)
+		text := fmt.Sprintf("%s%-*s  %s", marker, nameWidth, "/"+row.name, oneLine(row.help))
 		lines = append(lines, ansi.Truncate(style.Render(text), m.width, "…"))
 	}
 	return strings.Join(lines, "\n")

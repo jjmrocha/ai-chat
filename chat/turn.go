@@ -11,7 +11,7 @@ func (c *Chat) turn(ctx context.Context, text string) {
 		return
 	}
 
-	c.append(Reply, resp.Content)
+	c.appendReply(resp.Content)
 	if line := c.telemetryFmt(resp.Metadata); line != "" {
 		c.append(Telemetry, line)
 	}

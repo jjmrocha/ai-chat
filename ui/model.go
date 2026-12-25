@@ -29,6 +29,7 @@ type model struct {
 
 	cursor   chat.Cursor
 	printing bool
+	stopping bool
 	quitting bool
 	spinning bool
 
@@ -107,8 +108,8 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.emit()
 
 	case quitMsg:
-		m.quitting = true
-		return m, tea.Quit
+		m.stopping = true
+		return m.emit()
 
 	case spinner.TickMsg:
 		return m, m.spin(msg)

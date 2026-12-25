@@ -9,6 +9,8 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/jjmrocha/ai-chat/chat"
 )
 
 func TestInitDoesNotStartTheSpinner(t *testing.T) {
@@ -142,16 +144,48 @@ func TestCtrlCQuits(t *testing.T) {
 	assert.NotNil(t, cmd)
 }
 
-func TestQuitMsgQuits(t *testing.T) {
+func TestQuitMsgQuitsAtOnceWhenNothingWaits(t *testing.T) {
+	tests := []struct {
+		name string
+		m    model
+	}{
+		{name: "every line is printed", m: sized(t, &mockedChatCore{}, 80, 24)},
+		{name: "terminal size is not known", m: newModel(&mockedChatCore{nextFunc: linesFrom([]chat.Line{{Kind: chat.Info, Text: "one"}})})},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// when
+			next, cmd := tc.m.Update(quitMsg{})
+
+			// then
+			assert.True(t, next.(model).quitting)
+			require.NotNil(t, cmd)
+			assert.Equal(t, tea.QuitMsg{}, cmd())
+		})
+	}
+}
+
+func TestQuitMsgPrintsTheWaitingLinesFirst(t *testing.T) {
 	// given
-	m := sized(t, &mockedChatCore{}, 80, 24)
+	waiting := []chat.Line{{Kind: chat.Reply, Text: "answer"}}
+	core := &mockedChatCore{}
+	m := sized(t, core, 80, 24)
+	core.nextFunc = func(cur chat.Cursor) ([]chat.Line, chat.Cursor) {
+		lines := waiting
+		waiting = nil
+		return lines, cur
+	}
 
 	// when
-	next, cmd := m.Update(quitMsg{})
+	printing, _ := m.Update(quitMsg{})
+	printed, cmd := printing.Update(printedMsg{})
 
 	// then
-	assert.True(t, next.(model).quitting)
-	assert.NotNil(t, cmd)
+	assert.False(t, printing.(model).quitting)
+	assert.True(t, printed.(model).quitting)
+	require.NotNil(t, cmd)
+	assert.Equal(t, tea.QuitMsg{}, cmd())
 }
 
 func TestEnterSubmitsAndClearsInput(t *testing.T) {

@@ -71,6 +71,18 @@ func TestFormatToolCall(t *testing.T) {
 			expected: `x(v={"k":1})`,
 		},
 		{
+			name:     "characters that are special in HTML are not escaped",
+			tool:     "x",
+			args:     map[string]any{"list": []any{"a && b"}, "obj": map[string]any{"cmd": "x < y > z"}},
+			expected: `x(list=["a && b"], obj={"cmd":"x < y > z"})`,
+		},
+		{
+			name:     "slice that just fits is encoded",
+			tool:     "x",
+			args:     map[string]any{"v": []any{strings.Repeat("c", maxToolArgLen-len(`[""]`))}},
+			expected: `x(v=["` + strings.Repeat("c", maxToolArgLen-len(`[""]`)) + `"])`,
+		},
+		{
 			name:     "slice collapses to a length when oversized",
 			tool:     "x",
 			args:     map[string]any{"v": []any{strings.Repeat("c", maxToolArgLen+1)}},

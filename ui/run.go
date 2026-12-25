@@ -39,7 +39,11 @@ func (o *observer) Quit() { go o.program.Send(quitMsg{}) }
 // Run replaces the observer of core. Before it returns, it calls chat.Chat.Close,
 // so the agent is idle afterwards.
 func Run(ctx context.Context, core *chat.Chat) error {
-	p := tea.NewProgram(newModel(core), tea.WithContext(ctx))
+	return run(ctx, core)
+}
+
+func run(ctx context.Context, core *chat.Chat, opts ...tea.ProgramOption) error {
+	p := tea.NewProgram(newModel(core), append(opts, tea.WithContext(ctx))...)
 	core.SetObserver(&observer{program: p})
 	defer core.Close()
 	_, err := p.Run()

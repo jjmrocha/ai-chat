@@ -8,8 +8,9 @@ import (
 )
 
 // StatusInfo is the input of a [StatusFormatter]. Tokens counts the prompt and
-// the reply of the last model request. ContextPercent is the percentage of the
-// context window that they use, or zero when the window size is unknown.
+// the reply of the last model request. After a context compaction it is zero until
+// the next reply. ContextPercent is the percentage of the context window that they
+// use, or zero when the window size is unknown.
 //
 // Subagents describes the running sub-agents, such as
 // "sub-agents: 2 (90.12K tokens)". Its tokens are the sum of the last model

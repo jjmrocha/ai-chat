@@ -28,7 +28,7 @@ func TestClearCommand(t *testing.T) {
 		assert.Equal(t, []string{"Context cleared."}, ctx.printed)
 	})
 
-	t.Run("clear error prints error", func(t *testing.T) {
+	t.Run("clear error is returned", func(t *testing.T) {
 		// given
 		ctx := &mockedContext{
 			clearFunc: func() error {

@@ -127,3 +127,20 @@ func TestLinesAreHeldUntilTheTerminalSizeIsKnown(t *testing.T) {
 	assert.Nil(t, before)
 	assert.NotNil(t, after)
 }
+
+func TestEmitRemembersItsPlaceWhenThereIsNothingToPrint(t *testing.T) {
+	// given
+	_, afterFirstRead := new(chat.Chat).Next(chat.Cursor{})
+	var asked []chat.Cursor
+	core := &mockedChatCore{nextFunc: func(cur chat.Cursor) ([]chat.Line, chat.Cursor) {
+		asked = append(asked, cur)
+		return nil, afterFirstRead
+	}}
+	m := sized(t, core, 80, 24)
+
+	// when
+	m.Update(refreshMsg{})
+
+	// then
+	assert.Equal(t, []chat.Cursor{{}, afterFirstRead}, asked)
+}

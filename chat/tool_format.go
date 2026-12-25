@@ -49,12 +49,19 @@ func formatValue(value any) string {
 }
 
 func encodeOrShape(value any, shape string) string {
-	encoded, err := json.Marshal(value)
-	if err != nil || len(encoded) > maxToolArgLen {
+	var out strings.Builder
+	encoder := json.NewEncoder(&out)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(value); err != nil {
 		return shape
 	}
 
-	return string(encoded)
+	encoded := strings.TrimSuffix(out.String(), "\n")
+	if len(encoded) > maxToolArgLen {
+		return shape
+	}
+
+	return encoded
 }
 
 func formatToolResult(result string, err error, elapsed time.Duration) string {
