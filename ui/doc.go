@@ -1,24 +1,24 @@
 // Package ui is the terminal front-end for a chat.Chat, built on Bubble Tea.
 //
 // [Run] shows the chat until the user quits. [StartWaiting] shows a spinner and a
-// message before that, while a program starts.
+// message while your program starts, before Run.
 //
-// The UI uses a few rows at the bottom of the terminal. Finished lines go into the
-// terminal's scrollback, so the user can select, copy and scroll them as usual.
-// They are not drawn again, so they keep their width when the window is resized.
+// Only the last few rows of the terminal are redrawn. Finished lines are printed
+// like the output of any other program, so the user can select, copy and scroll
+// them as usual. They keep their width when the window is resized.
 //
 // Keys:
 //
 //   - Enter sends the input.
 //   - Shift+Enter, Alt+Enter or Ctrl+J adds a line.
-//   - Up and Down show earlier and later inputs.
-//   - Esc stops the running turn or command and discards queued input.
+//   - Up and Down show the previous or next input, from the first or last row of
+//     the input.
+//   - Esc stops the running turn or command and discards the queued input.
 //   - Ctrl+C quits.
 //
-// A "/" at the start of the input opens a list of commands. There, Up and Down
-// select, Enter runs the selected command, Tab fills it in and Esc closes the
-// list.
+// A "/" at the start of the input opens a list of the matching commands. While it
+// is open, Up and Down select a command, Enter runs it, Tab fills it in and Esc
+// closes the list.
 //
-// All colors are ANSI color numbers, so the terminal's theme decides how they
-// look. They cannot be configured.
+// The colors come from the terminal's theme. They cannot be configured.
 package ui

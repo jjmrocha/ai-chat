@@ -18,7 +18,7 @@ func WithCommand(cmd command.Command) Option {
 
 // WithModelCommand registers /model, which lists models or switches to one of
 // them. If models does not contain the agent's current model, that model is added
-// first.
+// at the start of the list.
 func WithModelCommand(models []string) Option {
 	return func(c *Chat) {
 		c.register(command.Model(c.agent, withModel(models, c.agent.ModelInfo().Name)))
@@ -33,7 +33,7 @@ func withModel(models []string, model string) []string {
 	return append([]string{model}, models...)
 }
 
-// WithEffortCommand registers /effort, which lists the reasoning efforts the
+// WithEffortCommand registers /effort, which lists the reasoning efforts that the
 // current model accepts, or switches to one of them.
 func WithEffortCommand() Option {
 	return func(c *Chat) { c.register(command.Effort(c.agent)) }
@@ -57,16 +57,18 @@ func WithSkills(coll command.SkillCatalog) Option {
 	return WithCommand(command.Skills(coll))
 }
 
-// WithSkillCommand registers /name for a skill. Its input goes to the agent as
+// WithSkillCommand registers /name for a skill. The input goes to the agent as
 // typed, and the agent loads the skill. /help shows description.
 func WithSkillCommand(name, description string) Option {
 	return WithCommand(skillCommand{name: name, description: description})
 }
 
-// WithSubagents shows in the status line how many sub-agents of mgr are running,
-// also when none is. It replaces the [subagent.Feedback] of mgr. A nil mgr does
-// nothing. A formatter set with [WithStatusFormatter] gets the text in
-// [StatusInfo].Subagents.
+// WithSubagents shows the number of running sub-agents of mgr in the status line,
+// also when it is zero. A formatter set with [WithStatusFormatter] gets this text
+// in [StatusInfo].Subagents.
+//
+// WithSubagents replaces the [subagent.Feedback] of mgr. If mgr is nil, it does
+// nothing.
 func WithSubagents(mgr *subagent.Manager) Option {
 	return func(c *Chat) {
 		if mgr == nil {

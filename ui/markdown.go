@@ -15,8 +15,8 @@ var basicHex = [16]string{
 }
 
 func markdownStyle() ansi.StyleConfig {
-	// This copy shares pointers with glamour's global style. Replace them; do not
-	// write through them.
+	// This copy shares its pointers with glamour's global style. Assign new
+	// pointers, and never change the values that the shared ones point to.
 	s := glamourstyles.DarkStyleConfig
 
 	s.Document.Color = nil

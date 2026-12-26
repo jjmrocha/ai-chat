@@ -1,6 +1,6 @@
 package chat
 
-// Kind says what a transcript [Line] is, so the front-end can style it.
+// Kind is the type of a [Line]. The front-end uses it to style the line.
 type Kind int
 
 // The kinds of [Line].
@@ -17,10 +17,9 @@ const (
 	// Error is a failed turn, command or context compaction.
 	Error
 
-	// Activity is a tool call, with its result in [Line].Detail.
+	// Activity is a finished tool call, with its result in [Line].Detail.
 	Activity
 
-	// Telemetry is the summary after a turn: its tool calls and times, and the
-	// tokens of its final reply.
+	// Telemetry is the summary after a turn, from the [TelemetryFormatter].
 	Telemetry
 )

@@ -19,8 +19,8 @@ type EffortSwitcher interface {
 
 type effortCmd struct{ effort EffortSwitcher }
 
-// Effort returns the /effort command. Without an argument it lists the reasoning
-// efforts the current model accepts; with one it switches to that effort.
+// Effort returns the /effort command. Without an argument, it lists the reasoning
+// efforts that the current model accepts. With one, it switches to that effort.
 func Effort(effort EffortSwitcher) Command {
 	return effortCmd{effort: effort}
 }

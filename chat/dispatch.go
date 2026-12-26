@@ -12,10 +12,11 @@ import (
 // Submit queues text and returns at once. Turns and commands run one at a time,
 // in the order they were submitted.
 //
-// Submit trims text. It ignores empty text, and all text after [Chat.Close]. If
-// the first word is a registered command, such as "/model gpt", that command
-// runs. Everything else goes to the agent as typed, including an unknown command,
-// a file path and a command added by [WithSkillCommand].
+// Submit trims text. It ignores empty text, and all text after [Chat.Close].
+//
+// If the first word is a registered command, as in "/model gpt", that command
+// runs. Everything else goes to the agent as typed. That includes an unknown
+// command, a file path and a command added by [WithSkillCommand].
 func (c *Chat) Submit(text string) {
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -30,9 +31,9 @@ func (c *Chat) Submit(text string) {
 // nothing is running.
 func (c *Chat) Wait() { c.inbox.wait() }
 
-// Cancel stops the running turn or command and discards all queued input. The
-// transcript then shows "Cancelled.", unless the work finished first. A command
-// stops only if it watches [command.Context].Context.
+// Cancel stops the running turn or command and discards the queued input. The
+// transcript then shows "Cancelled.", unless the work still ends without an
+// error. A command stops only if it watches [command.Context].Context.
 func (c *Chat) Cancel() {
 	c.inbox.cancelAll()
 	c.notify()

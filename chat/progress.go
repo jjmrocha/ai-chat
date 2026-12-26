@@ -28,17 +28,18 @@ const (
 type Progress struct {
 	Stage Stage
 
-	// Detail is the tool call for [RunningTool] and the typed input for
-	// [RunningCommand]. It is empty for the other stages. When several tool calls
-	// are running, it is the oldest one.
+	// Detail is the tool call for [RunningTool], and the typed input for
+	// [RunningCommand]. If several tool calls are running, it is the oldest one.
+	// It is empty for the other stages.
 	Detail string
 
 	// ToolCalls is the number of running tool calls. It is at least 1 for
 	// [RunningTool] and zero for the other stages.
 	ToolCalls int
 
-	// Elapsed is the time since the current stage started, or since the tool call
-	// in Detail started. It is zero for [Idle] and [Cancelling].
+	// Elapsed is the time since the stage started. For [RunningTool], it is the
+	// time since the tool call in Detail started. It is zero for [Idle] and
+	// [Cancelling].
 	Elapsed time.Duration
 
 	// Queued reports whether more input is waiting.

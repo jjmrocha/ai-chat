@@ -10,7 +10,7 @@ require (
 	github.com/alecthomas/chroma/v2 v2.27.0
 	github.com/charmbracelet/x/ansi v0.12.0
 	github.com/charmbracelet/x/term v0.2.2
-	github.com/jjmrocha/ai-toolkit v0.10.0
+	github.com/jjmrocha/ai-toolkit v0.11.0
 	github.com/jjmrocha/go-algo v0.2.0
 	github.com/stretchr/testify v1.12.1
 )
@@ -52,5 +52,4 @@ require (
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
-	gopkg.in/yaml.v3 v3.0.1 // indirect
 )

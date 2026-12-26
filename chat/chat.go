@@ -25,8 +25,8 @@ type agentBackend interface {
 // Chat is one conversation with an agent. Create it with [New] and show it with
 // ui.Run.
 //
-// All methods are safe for concurrent use. Commands must not call [Chat.Wait] or
-// [Chat.Close], because both wait for the running command.
+// All methods are safe for concurrent use. A command must not call [Chat.Wait] or
+// [Chat.Close], because both wait for that command to finish.
 type Chat struct {
 	name  string
 	agent agentBackend
@@ -51,15 +51,15 @@ type Chat struct {
 	effort         llm.Effort
 }
 
-// New creates a Chat that drives ag and applies opts in order. The front-end
-// shows name in its title bar; name may be empty.
+// New creates a Chat for ag and applies opts in order. The front-end shows name
+// in its title bar. The name can be empty.
 //
-// /help and /exit are always registered. Options such as [WithDefaultCommands]
-// and [WithCommand] add the other commands.
+// New always registers /help and /exit. Options such as [WithDefaultCommands] and
+// [WithCommand] add other commands.
 //
 // New replaces the [agent.Feedback] of ag, so use one agent per Chat. Call New
-// before you start the agent's session: otherwise a resumed conversation does not
-// appear in the transcript.
+// before you start the agent's session. Otherwise, a resumed conversation does
+// not appear in the transcript.
 func New(name string, ag *agent.Agent, opts ...Option) *Chat {
 	c := newChat(name, ag, opts...)
 	ag.SetFeedback(agentFeedback{c})
@@ -85,10 +85,10 @@ func newChat(name string, ag agentBackend, opts ...Option) *Chat {
 	return c
 }
 
-// Close cancels the running turn or command, discards queued input, removes the
-// observer and waits for the work to stop. After Close, the transcript stays
-// readable and [Chat.Submit] does nothing. You can call Close more than once.
-// ui.Run calls it before it returns.
+// Close removes the observer, cancels the running turn or command, discards the
+// queued input and waits for the work to stop. After Close, you can still read
+// the transcript, but [Chat.Submit] does nothing. You can call Close more than
+// once. ui.Run calls it before it returns.
 func (c *Chat) Close() {
 	c.SetObserver(nil)
 	c.inbox.close()

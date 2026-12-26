@@ -31,13 +31,13 @@ type Waiting struct {
 	stopped bool
 }
 
-// StartWaiting shows a spinner and text on one line and returns at once. text must
-// be one line without control characters, because it is drawn as given. Text
+// StartWaiting shows a spinner and text on one line, and returns at once. text
+// must be one line without control characters, because it is drawn as given. Text
 // wider than the terminal is cut.
 //
 // Call [Waiting.Stop] before you print anything else or call [Run]. Cancelling ctx
-// also stops it. While the line is visible, key presses are discarded. Ctrl+C
-// erases the line and then interrupts the process as usual.
+// also stops the spinner. While it is visible, key presses are discarded, but
+// Ctrl+C erases the line and then interrupts the process as usual.
 //
 // When standard output is not a terminal, nothing is drawn and only
 // [Waiting.Println] has an effect.
@@ -88,9 +88,9 @@ func (w *Waiting) SetText(text string) {
 	w.program.Send(waitingTextMsg(text))
 }
 
-// Println prints text above the spinner, where it stays. Empty text prints
-// nothing. After [Waiting.Stop] or Ctrl+C, or when standard output is not a
-// terminal, it writes text to standard output.
+// Println prints text above the spinner, where it stays. If there is no spinner,
+// for example after [Waiting.Stop], it writes text to standard output. Empty text
+// prints nothing.
 func (w *Waiting) Println(text string) {
 	if text == "" {
 		return
@@ -124,8 +124,8 @@ func (w *Waiting) ended() bool {
 	}
 }
 
-// Stop erases the line and returns when it is gone. You can call it more than
-// once.
+// Stop erases the spinner and the message, and returns when they are gone. You can
+// call it more than once.
 func (w *Waiting) Stop() {
 	if w.program == nil {
 		return

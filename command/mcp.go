@@ -26,9 +26,9 @@ const mcpStartTimeout = 2 * time.Minute
 
 type mcpCmd struct{ mgr MCPController }
 
-// MCP returns the /mcp command, which lists the servers of mgr, or starts or stops
-// one of them. The name is optional when there is only one server. Starting a
-// server fails if it takes more than two minutes.
+// MCP returns the /mcp command, which lists, starts and stops the servers of mgr.
+// The name is optional when there is only one server. Starting a server fails if
+// it takes more than two minutes.
 func MCP(mgr MCPController) Command {
 	return mcpCmd{mgr: mgr}
 }

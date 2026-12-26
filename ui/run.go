@@ -36,7 +36,7 @@ func (o *observer) Quit() { go o.program.Send(quitMsg{}) }
 // returns nil when the user quits, and an error when ctx is cancelled or the
 // terminal fails.
 //
-// Run replaces the observer of core. Before it returns, it calls chat.Chat.Close,
+// Run replaces the observer of core. It calls chat.Chat.Close before it returns,
 // so the agent is idle afterwards.
 func Run(ctx context.Context, core *chat.Chat) error {
 	return run(ctx, core)

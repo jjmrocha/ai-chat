@@ -8,14 +8,16 @@ import (
 	"github.com/jjmrocha/ai-toolkit/agent"
 )
 
-// TelemetryFormatter returns the line shown after a turn. An empty string shows
-// no line. See [WithTelemetryFormatter].
+// TelemetryFormatter returns the line shown after a turn. If it returns an empty
+// string, no line is shown. See [WithTelemetryFormatter].
 type TelemetryFormatter func(agent.Metadata) string
 
 // DefaultTelemetryFormatter returns the number of tool calls, the model and tool
-// times and the token counts, without the parts that are zero. The token counts are
-// those of the final reply, and the other numbers cover the whole turn. It also says
+// times, and the token counts. It leaves out the parts that are zero, and says
 // when the reply was cut off at the token limit.
+//
+// The token counts are those of the final reply. The other numbers cover the
+// whole turn.
 func DefaultTelemetryFormatter(meta agent.Metadata) string {
 	var parts []string
 	if meta.ToolCalls > 0 {

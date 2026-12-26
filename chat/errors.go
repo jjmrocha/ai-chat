@@ -11,8 +11,8 @@ func cancelledByUser(ctx context.Context) bool {
 	return errors.Is(context.Cause(ctx), errCancelled)
 }
 
-// HTTP/1 requests fail with the cancel cause. HTTP/2 requests and retries fail
-// with context.Canceled.
+// A cancelled HTTP/1 request fails with the cancel cause. An HTTP/2 request, or
+// the wait before a retry, fails with context.Canceled.
 func isCancellation(err error) bool {
 	return errors.Is(err, errCancelled) || errors.Is(err, context.Canceled)
 }

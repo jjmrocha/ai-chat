@@ -9,8 +9,8 @@ import (
 
 // ModelSwitcher is what /model needs. *agent.Agent implements it.
 type ModelSwitcher interface {
-	// ChangeModel switches to the named model and returns its details. After an
-	// error, the current model stays.
+	// ChangeModel switches to the named model and returns its details. If it fails,
+	// the current model stays.
 	ChangeModel(ctx context.Context, model string) (*llm.ModelInfo, error)
 }
 
@@ -19,9 +19,9 @@ type modelCmd struct {
 	available []string
 }
 
-// Model returns the /model command. Without an argument it lists available; with
-// one it switches to that model. A model that is not in available fails with
-// [llm.ErrModelNotFound].
+// Model returns the /model command. Without an argument, it lists the available
+// models. With one, it switches to that model, or fails with
+// [llm.ErrModelNotFound] if the model is not in available.
 func Model(models ModelSwitcher, available []string) Command {
 	return modelCmd{models: models, available: slices.Clone(available)}
 }

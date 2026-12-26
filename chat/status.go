@@ -7,29 +7,33 @@ import (
 	"github.com/jjmrocha/ai-toolkit/llm"
 )
 
-// StatusInfo is the input of a [StatusFormatter]. Tokens counts the prompt and
-// the reply of the last model request. After a context compaction it is zero until
-// the next reply. ContextPercent is the percentage of the context window that they
-// use, or zero when the window size is unknown.
-//
-// Subagents describes the running sub-agents, such as
-// "sub-agents: 2 (90.12K tokens)". Its tokens are the sum of the last model
-// request of each one. It is "sub-agents: 0" when none is running, and empty
-// without [WithSubagents].
+// StatusInfo is the input of a [StatusFormatter].
 type StatusInfo struct {
-	Model          string
-	Provider       llm.Provider
-	Effort         llm.Effort
+	Model    string
+	Provider llm.Provider
+	Effort   llm.Effort
+
+	// ContextPercent is the percentage of the context window that Tokens fills. It
+	// is zero when the size of the window is unknown.
 	ContextPercent float64
-	Tokens         int
-	Subagents      string
+
+	// Tokens counts the prompt and the reply of the last model request. After
+	// /clear or a context compaction, it is zero until the next reply.
+	Tokens int
+
+	// Subagents describes the running sub-agents, for example
+	// "sub-agents: 2 (90.12K tokens)", or "sub-agents: 0" when none is running. The
+	// token count is the sum of the last model request of each one. Subagents is
+	// empty without [WithSubagents].
+	Subagents string
 }
 
 // StatusFormatter returns the text of the status line. See [WithStatusFormatter].
 type StatusFormatter func(StatusInfo) string
 
-// StatusText returns the status line: by default the model, the effort, the
-// context use, the token count and the running sub-agents. It never waits for the
+// StatusText returns the status line. By default, it shows the model, the context
+// use and the token count. It also shows the effort if it is not off, and the
+// running sub-agents if you use [WithSubagents]. StatusText never waits for the
 // agent, even while /model runs.
 func (c *Chat) StatusText() string { return c.statusFmt(c.status()) }
 
